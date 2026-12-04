@@ -166,20 +166,24 @@ def _format_failures(
     return failures_md
 
 
-def _read_summary(run_folder_path: str) -> str:
+def read_summary_rows(run_folder_path: str) -> list[dict[str, str]]:
+    """Reads EvalBench summary.csv rows from run_folder_path (handling UTF-8 BOM)."""
     summary_path = os.path.join(run_folder_path, "summary.csv")
-    summary_md = "# Evaluation Summary\n\n"
-    with open(summary_path, encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            summary_md += textwrap.dedent(
-                f"""\
-                - **Metric**: {row.get("metric_name", "N/A")}
-                  - **Correct / Total**: {row.get("correct_results_count", "N/A")}/{row.get("total_results_count", "N/A")}
-                  - **Run Time**: {row.get("run_time", "N/A")}
+    with open(summary_path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
 
-                """
-            )
+
+def _read_summary(run_folder_path: str) -> str:
+    summary_md = "# Evaluation Summary\n\n"
+    for row in read_summary_rows(run_folder_path):
+        summary_md += textwrap.dedent(
+            f"""\
+            - **Metric**: {row.get("metric_name", "N/A")}
+              - **Correct / Total**: {row.get("correct_results_count", "N/A")}/{row.get("total_results_count", "N/A")}
+              - **Run Time**: {row.get("run_time", "N/A")}
+
+            """
+        )
     return summary_md
 
 

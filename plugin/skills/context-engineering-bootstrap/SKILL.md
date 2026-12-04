@@ -63,5 +63,6 @@ From a target database and optional user-supplied enrichment sources (design doc
 - `get_operation` (remote Context Set server) — poll the upload operation until `done: true`.
 - `validate_context_set` — check the output file before uploading.
 
-**Sibling skill:**
+**Sibling skill & references:**
 - `context-engineering-generation-guide` — produces well-formed Template / Facet / Value Search JSON. Also the reference for context-item schema and authoring standards.
+- [Continuous Context Engineering](../context-engineering-workflow/references/continuous-context-engineering.md) — CI/CD regression gating, unattended Context Set MCP promotion (see [ctxset-mcp-protocol.md](../context-engineering-workflow/references/ctxset-mcp-protocol.md)), and post-bootstrap maintenance.

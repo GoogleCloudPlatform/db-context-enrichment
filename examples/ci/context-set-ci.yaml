@@ -1,0 +1,158 @@
+# CI/CD regression gate for Context Sets (copy from examples/ci/).
+# Copy this workflow to .github/workflows/context-set-ci.yaml and copy
+# examples/ci/context_set_mcp_upload.py to .context-engineering/ci/context_set_mcp_upload.py.
+name: Context Set Regression Gate
+
+on:
+  pull_request:
+    paths:
+      - "migrations/**"
+      - "schema/**"
+      - ".context-engineering/**"
+  push:
+    branches: ["main"]
+    paths:
+      - ".context-engineering/**"
+  schedule:
+    - cron: "0 6 * * *" # Nightly schema & accuracy drift check
+
+permissions:
+  contents: read
+
+# Serialize runs sharing the same Context Set ID so concurrent runs never
+# overwrite or delete each other's temporary <id>_draft mid-evaluation.
+concurrency:
+  group: context-set-ci-${{ vars.CONTEXT_SET_ID || github.repository }}
+  cancel-in-progress: false
+
+env:
+  EVAL_GCP_PROJECT_REGION: "global"
+  CONTEXT_SET_LOCATION: ${{ vars.CONTEXT_SET_LOCATION }}
+  CONTEXT_SET_ID: ${{ vars.CONTEXT_SET_ID }}
+  CONTEXT_SET_FILE: ${{ vars.CONTEXT_SET_FILE || '.context-engineering/context_set.json' }}
+  CONTEXT_SET_DATABASES_JSON: ${{ vars.CONTEXT_SET_DATABASES_JSON || '' }}
+  EVAL_RUN_CONFIG: ${{ vars.EVAL_RUN_CONFIG || '.context-engineering/ci/eval_configs/run_config.yaml' }}
+  EVAL_REPORTS_DIR: ${{ vars.EVAL_REPORTS_DIR || '.context-engineering/ci/eval_reports' }}
+  EVAL_METRIC_NAME: ${{ vars.EVAL_METRIC_NAME || 'llmrater' }}
+  MIN_HOLDOUT_ACCURACY: ${{ vars.MIN_HOLDOUT_ACCURACY || '0.90' }}
+  # Pin to a specific release (e.g., google-cloud-db-context-engineering==0.8.2)
+  # in production repos for deterministic CI runs.
+  CTXENG_PKG_SPEC: ${{ vars.CTXENG_PKG_SPEC || 'google-cloud-db-context-engineering' }}
+
+jobs:
+  evaluate:
+    name: Validate & Evaluate (Staging Draft)
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EVAL_GCP_PROJECT_ID: ${{ vars.GCP_STAGING_PROJECT_ID }}
+    steps:
+      - name: Checkout candidate revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Checkout trusted CI script from default branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .context-engineering/ci
+          path: .ci-trusted
+          persist-credentials: false
+
+      - name: Authenticate to staging Google Cloud (WIF ADC)
+        id: auth
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ secrets.GCP_STAGING_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_STAGING_CI_SERVICE_ACCOUNT }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+
+      - name: Validate and upload staging draft Context Set
+        id: upload_draft
+        run: |
+          set -euo pipefail
+          : "${EVAL_GCP_PROJECT_ID:?Set vars.GCP_STAGING_PROJECT_ID}"
+          : "${CONTEXT_SET_LOCATION:?Set vars.CONTEXT_SET_LOCATION}"
+          : "${CONTEXT_SET_ID:?Set vars.CONTEXT_SET_ID}"
+          echo "draft_attempted=true" >> "${GITHUB_OUTPUT}"
+          uv run --no-project --with "${CTXENG_PKG_SPEC}" \
+            python .ci-trusted/.context-engineering/ci/context_set_mcp_upload.py upload \
+              --project "${EVAL_GCP_PROJECT_ID}" \
+              --location "${CONTEXT_SET_LOCATION}" \
+              --context-set-id "${CONTEXT_SET_ID}_draft" \
+              --payload-file "${CONTEXT_SET_FILE}"
+
+      - name: Run EvalBench regression evaluation
+        run: |
+          set -euo pipefail
+          rm -rf "${EVAL_REPORTS_DIR}"
+          mkdir -p "${EVAL_REPORTS_DIR}"
+          uvx google-evalbench@1.19.0 \
+            --experiment_config="${EVAL_RUN_CONFIG}"
+
+      - name: Enforce MIN_HOLDOUT_ACCURACY regression gate
+        run: |
+          set -euo pipefail
+          uv run --no-project --with "${CTXENG_PKG_SPEC}" \
+            python .ci-trusted/.context-engineering/ci/context_set_mcp_upload.py check-gate \
+              --reports-dir "${EVAL_REPORTS_DIR}" \
+              --metric-name "${EVAL_METRIC_NAME}" \
+              --min-accuracy "${MIN_HOLDOUT_ACCURACY}"
+
+      - name: Clean up temporary staging draft Context Set
+        if: always() && steps.auth.outcome == 'success' && steps.upload_draft.outputs.draft_attempted == 'true'
+        run: |
+          set -euo pipefail
+          uv run --no-project --with "${CTXENG_PKG_SPEC}" \
+            python .ci-trusted/.context-engineering/ci/context_set_mcp_upload.py delete \
+              --project "${EVAL_GCP_PROJECT_ID}" \
+              --location "${CONTEXT_SET_LOCATION}" \
+              --context-set-id "${CONTEXT_SET_ID}_draft" \
+              --ignore-not-found
+
+  promote:
+    name: Promote Validated Context Set (Production)
+    needs: evaluate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_PROD_PROJECT_ID: ${{ vars.GCP_PROD_PROJECT_ID }}
+    steps:
+      - name: Checkout reviewed main branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to production Google Cloud (WIF ADC)
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ secrets.GCP_PROD_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_PROD_CI_SERVICE_ACCOUNT }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+
+      - name: Promote validated Context Set to production
+        run: |
+          set -euo pipefail
+          : "${GCP_PROD_PROJECT_ID:?Set vars.GCP_PROD_PROJECT_ID}"
+          : "${CONTEXT_SET_LOCATION:?Set vars.CONTEXT_SET_LOCATION}"
+          : "${CONTEXT_SET_ID:?Set vars.CONTEXT_SET_ID}"
+          uv run --no-project --with "${CTXENG_PKG_SPEC}" \
+            python .context-engineering/ci/context_set_mcp_upload.py upload \
+              --project "${GCP_PROD_PROJECT_ID}" \
+              --location "${CONTEXT_SET_LOCATION}" \
+              --context-set-id "${CONTEXT_SET_ID}" \
+              --payload-file "${CONTEXT_SET_FILE}" \
+              --databases-json "${CONTEXT_SET_DATABASES_JSON}" \
+              --preserve-databases

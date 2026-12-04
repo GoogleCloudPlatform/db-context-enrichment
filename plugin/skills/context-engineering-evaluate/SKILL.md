@@ -102,7 +102,7 @@ Ask only for what is missing:
 
 - Never write `experiment_state.md`. Return results; the caller records them.
 - Never evaluate a context set whose upload operation has not reported `done: true`.
-- Never bypass the `ctxset` MCP tools (`upload_context_set`, `get_context_set`, `get_operation`, `list_context_set_locations`) by calling `https://dataplex.googleapis.com/mcp/managed-context-sets` via `curl`, Python HTTP clients, or shell scripts. If the `ctxset` MCP tools are not visible in your tool list, stop immediately and route to `context-engineering-init`.
+- During interactive sessions, never bypass the `ctxset` MCP tools (`upload_context_set`, `get_context_set`, `get_operation`, `list_context_set_locations`) by calling the remote Knowledge Catalog Context Sets MCP endpoint via `curl`, Python HTTP clients, shell scripts, or CI uploader scripts (see [ctxset-mcp-protocol.md](../context-engineering-workflow/references/ctxset-mcp-protocol.md)). If the `ctxset` MCP tools are not visible in your tool list, stop immediately and route to `context-engineering-init`.
 - Inside an experiment, evaluate's only upload target is the working copy recorded in `experiment_state.md`; never write to an existing context set's bare id.
 - Never pick the holdout split on your own initiative; it is used once, by the holdout step, after the hill-climb loop has converged.
 - Never invoke bootstrap or hillclimb from within this skill.
@@ -125,3 +125,4 @@ Ask only for what is missing:
 
 **References:**
 - `references/<db_type>.md` — per-engine schema examples for fixing `tools.yaml` source blocks if `generate_evalbench_configs` reports a validation failure, and the extra `experiment_state.md` inputs some engines need: [AlloyDB Postgres](references/alloydb-postgres.md), [BigQuery](references/bigquery.md) (`Table Ids`), [Cloud Bigtable](references/cloud-bigtable.md) (`Table Ids` optional), [Cloud SQL MySQL](references/cloud-sql-mysql.md), [Cloud SQL Postgres](references/cloud-sql-postgres.md), [Firestore](references/firestore.md) (`Table Ids` optional for collection scoping), [Spanner GoogleSQL](references/spanner-googlesql.md) (`Graph Ids`), [Spanner PostgreSQL](references/spanner-postgresql.md), [Custom / Pluggable Engine](references/custom-engine.md).
+- [Continuous Context Engineering](../context-engineering-workflow/references/continuous-context-engineering.md) — running EvalBench as an automated CI/CD regression gate on DDL and metric PRs with unattended Context Set MCP draft upload and promotion (see [ctxset-mcp-protocol.md](../context-engineering-workflow/references/ctxset-mcp-protocol.md)).

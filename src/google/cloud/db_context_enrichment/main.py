@@ -276,7 +276,7 @@ def validate_context_set(file_path: str) -> str:
             "valid": bool,
             "issues": [
               {
-                "location": {"type": "template" | "facet" | "value_search", "index": int} | null,
+                "location": {"type": "template" | "facet" | "value_search" | "guideline", "index": int} | null,
                 "message": str
               },
               ...

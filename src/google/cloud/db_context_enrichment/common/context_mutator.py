@@ -190,7 +190,11 @@ def mutate_context_set(file_path: str, mutations: list[Mutation]) -> None:
         ) from e
 
     normalized_dump = context_set.model_dump(exclude_none=True)
-    dup_issues = context_validator._check_duplicates(normalized_dump)
+    # Only enforce duplicate checks for mutable sections (templates, facets,
+    # value_searches) so pre-existing duplicate guidelines cannot deadlock
+    # mutate_context_set; validate_context_set still reports guideline duplicates.
+    mutable_dump = {k: v for k, v in normalized_dump.items() if k != "guidelines"}
+    dup_issues = context_validator._check_duplicates(mutable_dump)
     if dup_issues:
         dup_msgs = "; ".join(issue["message"] for issue in dup_issues)
         raise ValueError(

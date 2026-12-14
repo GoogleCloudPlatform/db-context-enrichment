@@ -104,3 +104,7 @@ class ContextSet(_BaseContextModel):
         None,
         description="A list of value searches.",
     )
+    guidelines: list[str] | None = Field(
+        None,
+        description="A list of global natural-language SQL generation guidelines.",
+    )

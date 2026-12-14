@@ -585,3 +585,87 @@ def test_intent_spaced_trailing_qmark_and_currency_literals(tmp_path: Path):
         {"templates": [tpl_spaced_q, tpl_currency]},
     )
     assert validate_context_set(str(p)) == {"valid": True, "issues": []}
+
+
+def test_guidelines_valid_empty_and_duplicate(tmp_path: Path):
+    p_ok = _write(
+        tmp_path / "guide_ok.json",
+        {
+            "guidelines": [
+                "Always filter is_active = TRUE on accounts.",
+                "Use UTC timestamps when comparing dates.",
+            ],
+            "templates": [_valid_template()],
+        },
+    )
+    assert validate_context_set(str(p_ok)) == {"valid": True, "issues": []}
+
+    p_bad = _write(
+        tmp_path / "guide_bad.json",
+        {
+            "guidelines": [
+                "Always filter is_active = TRUE on accounts.",
+                "   ",
+                "Always filter is_active = TRUE on accounts.",
+            ]
+        },
+    )
+    res = validate_context_set(str(p_bad))
+    assert res["valid"] is False
+    msgs = [i["message"] for i in res["issues"]]
+    assert any("guideline must not be empty" in m for m in msgs)
+    assert any("Exact duplicate of guideline at index 0" in m for m in msgs)
+
+
+def test_guidelines_whitespace_duplicates_and_multiple_empty(tmp_path: Path):
+    p = _write(
+        tmp_path / "guide_ws.json",
+        {
+            "guidelines": [
+                "Always filter is_active = TRUE.",
+                "  Always filter is_active = TRUE.  ",
+                "   ",
+                "",
+            ]
+        },
+    )
+    res = validate_context_set(str(p))
+    assert res["valid"] is False
+    msgs = [i["message"] for i in res["issues"]]
+    assert any(
+        "Duplicate (whitespace-normalized) of guideline at index 0" in m for m in msgs
+    )
+    # Multiple empty/whitespace guidelines emit empty errors, not redundant duplicate errors.
+    dup_msgs = [m for m in msgs if "duplicate" in m.lower()]
+    assert len(dup_msgs) == 1
+
+
+def test_mutate_context_set_preserves_guidelines_and_avoids_deadlock(tmp_path: Path):
+    from google.cloud.db_context_enrichment.common.context_mutator import (
+        Mutation,
+        mutate_context_set,
+    )
+
+    p = _write(
+        tmp_path / "ctx_with_guidelines.json",
+        {
+            "guidelines": ["Use UTC.", "  Use UTC.  "],
+            "templates": [_valid_template()],
+        },
+    )
+    new_tpl = _valid_template()
+    new_tpl["nl_query"] = "Count active accounts"
+    new_tpl["intent"] = "Count active accounts"
+    new_tpl["manifest"] = "Count active accounts"
+    new_tpl["sql"] = "SELECT COUNT(*) FROM accounts WHERE is_active = TRUE"
+    new_tpl["parameterized"] = {
+        "parameterized_sql": "SELECT COUNT(*) FROM accounts WHERE is_active = TRUE",
+        "parameterized_intent": "Count active accounts",
+    }
+    mutate_context_set(
+        str(p),
+        [Mutation(operation="add", type="template", value=new_tpl)],
+    )
+    saved = json.loads(p.read_text(encoding="utf-8"))
+    assert saved["guidelines"] == ["Use UTC.", "  Use UTC.  "]
+    assert len(saved["templates"]) == 2

@@ -11,6 +11,7 @@ _ATTR_TO_TYPE = {
     "templates": "template",
     "facets": "facet",
     "value_searches": "value_search",
+    "guidelines": "guideline",
 }
 
 # ContextSet accepts camelCase aliases (the Context Set server returns them on download)
@@ -152,7 +153,7 @@ def _check_unknown_top_level_keys(raw: dict[str, Any]) -> list[dict[str, Any]]:
             issues.append(
                 _make_issue(
                     f"Unknown top-level key {key!r}; expected one of: "
-                    "templates, facets, value_searches"
+                    "templates, facets, value_searches, guidelines"
                 )
             )
     return issues
@@ -302,6 +303,17 @@ def _check_non_empty_strings(raw: dict[str, Any]) -> list[dict[str, Any]]:
                         )
                     )
 
+    guidelines = raw.get("guidelines")
+    if isinstance(guidelines, list):
+        for idx, item in enumerate(guidelines):
+            if isinstance(item, str) and item.strip() == "":
+                issues.append(
+                    _make_issue(
+                        "guideline must not be empty",
+                        location={"type": "guideline", "index": idx},
+                    )
+                )
+
     return issues
 
 
@@ -314,16 +326,32 @@ def _check_duplicates(raw: dict[str, Any]) -> list[dict[str, Any]]:
         seen: dict[str, int] = {}
         seen_vs_pk: dict[tuple[str, str], int] = {}
         for idx, item in enumerate(items):
+            if (
+                item_type == "guideline"
+                and isinstance(item, str)
+                and item.strip() == ""
+            ):
+                continue
             try:
-                key = _canonical(item)
+                normalized_item = (
+                    item.strip()
+                    if item_type == "guideline" and isinstance(item, str)
+                    else item
+                )
+                key = _canonical(normalized_item)
             except (TypeError, ValueError):
                 continue
             if key in seen:
                 descriptor = _describe(item_type, item)
                 suffix = f" ({descriptor})" if descriptor else ""
+                dup_label = (
+                    "Duplicate (whitespace-normalized) of"
+                    if item_type == "guideline" and items[seen[key]] != item
+                    else "Exact duplicate of"
+                )
                 issues.append(
                     _make_issue(
-                        f"Exact duplicate of {item_type} at index {seen[key]}{suffix}",
+                        f"{dup_label} {item_type} at index {seen[key]}{suffix}",
                         location={"type": item_type, "index": idx},
                     )
                 )
@@ -544,6 +572,9 @@ def _check_value_search_value_param(raw: dict[str, Any]) -> list[dict[str, Any]]
 
 def _describe(item_type: str, item: Any) -> str:
     """Short human-readable identifier for an item, e.g. "intent: 'active users'"."""
+    if item_type == "guideline" and isinstance(item, str):
+        preview = item.strip()[:60]
+        return f"guideline: {preview!r}" if preview else ""
     if not isinstance(item, dict):
         return ""
     if item_type == "template":

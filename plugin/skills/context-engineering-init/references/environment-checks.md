@@ -8,7 +8,7 @@ Commands in parentheses are examples — the agent may use its own approach.
 
 ### Environment
 - **`uv` installed** — required to run Toolbox and Evalbench via `uvx`. (Example: `uv --version`; install via `curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`.)
-- **Evalbench reachable** — required by `context-engineering-evaluate`; verifying also warms the uvx cache so the first `evaluate` run is fast. (Example: `uvx google-evalbench@1.19.0 --help`.)
+- **Evalbench reachable** — required by `context-engineering-evaluate`; verifying also warms the uvx cache so the first `evaluate` run is fast. (Example: `uvx google-evalbench@1.23.0 --help`; requires Python >=3.11, auto-managed by `uvx` unless offline.)
 
 ### GCP authentication
 - **ADC configured** — required by every GCP API call (Context Set server, QueryData, Dataplex). (Example: `gcloud auth application-default print-access-token`; fix via `gcloud auth application-default login`.)
@@ -45,4 +45,4 @@ Commands in parentheses are examples — the agent may use its own approach.
 - **MCP restart required whenever `tools.yaml` changes — by this skill or by the user:** the `toolbox` MCP server reads `.context-engineering/tools.yaml` only at startup. Standalone validation (`uvx toolbox-server … invoke`) sees the new file immediately, which makes the stale server easy to miss. Symptoms: a source that is in `tools.yaml` has no `<source>-list-schemas` tool, or a tool still reflects a connection value that the user has since edited. Fix: restart the `toolbox` server with the per-client instructions in [`SKILL.md`](../SKILL.md), then re-run the *Toolbox server in sync* check.
 - **AlloyDB requires `cluster` + `instance`; Cloud SQL only `instance`.**
 - **Spanner uses ADC; verification fails without `gcloud auth application-default login`.**
-- **Evalbench cold-cache:** first `uvx google-evalbench@1.19.0` can take minutes to download; verifying `Evalbench reachable` warms the cache so downstream `evaluate` runs are fast.
+- **Evalbench cold-cache:** first `uvx google-evalbench@1.23.0` can take minutes to download; verifying `Evalbench reachable` warms the cache so downstream `evaluate` runs are fast.

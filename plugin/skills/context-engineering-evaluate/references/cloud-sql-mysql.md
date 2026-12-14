@@ -8,6 +8,7 @@
 - Database Name (`database_name`)
 - Database User (`user`)
 - Database Password (`password`)
+- *(Optional)* Table IDs (`Table Ids` in `experiment_state.md` — `table` defaulting to the configured database, or `db.table`, emitted as `database_reference.table_ids`)
 
 **EvalBench Database Config Spec (`db_config.yaml`):**
 

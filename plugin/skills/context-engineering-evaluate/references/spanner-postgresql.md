@@ -6,6 +6,7 @@
 - Instance ID (`instance_id`)
 - Database Name (`database_name`)
 - Dialect (`dialect: POSTGRESQL`)
+- *(Optional)* Table IDs (`Table Ids` in `experiment_state.md` — `table` defaulting to `public`, or `schema.table`, emitted as `database_reference.table_ids`)
 
 **EvalBench Database Config Spec (`db_config.yaml`):**
 

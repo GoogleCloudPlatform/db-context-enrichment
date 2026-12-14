@@ -7,6 +7,7 @@
 - Database Name (`database_name`)
 - *(Optional)* Dialect (`dialect: GOOGLESQL`, defaults to GoogleSQL if omitted)
 - *(Optional)* Graph IDs (`Graph Ids` in `experiment_state.md`)
+- *(Optional)* Table IDs (`Table Ids` in `experiment_state.md` — `TableName` or `schema.TableName`, emitted as `database_reference.table_ids`)
 
 **EvalBench Database Config Spec (`db_config.yaml`):**
 

@@ -6,9 +6,11 @@ import json
 import os
 import stat
 import tempfile
+import threading
 from typing import Any
 
 REQUIRED_ENTRY_KEYS = frozenset({"id", "database", "nlq", "golden_sql"})
+_UMASK_LOCK = threading.Lock()
 
 
 def _validate_id(raw_id: Any, index: int, source: str) -> str:
@@ -47,8 +49,9 @@ def _validate_entries(
 
 
 def _current_umask() -> int:
-    umask = os.umask(0o022)
-    os.umask(umask)
+    with _UMASK_LOCK:
+        umask = os.umask(0o022)
+        os.umask(umask)
     return umask
 
 

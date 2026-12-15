@@ -241,16 +241,28 @@ def test_generate_model_config_with_table_ids(mock_params):
 
 
 def test_generate_model_config_invalid_table_ids(mock_params):
-    mock_params["tables"] = "not-a-list"
-    gen = SpannerConfigGenerator(mock_params)
-    with pytest.raises(
-        ValueError, match="table_ids must be a list of non-empty strings"
-    ):
-        gen.generate_model_config("ctx")
+    for bad in ("not-a-list", "", 0, False, ["accounts", ""]):
+        params = dict(mock_params, tables=bad)
+        gen = SpannerConfigGenerator(params)
+        with pytest.raises(
+            ValueError, match="table_ids must be a list of non-empty strings"
+        ):
+            gen.generate_model_config("ctx")
 
-    mock_params["tables"] = ["accounts", ""]
-    gen = SpannerConfigGenerator(mock_params)
-    with pytest.raises(
-        ValueError, match="table_ids must be a list of non-empty strings"
-    ):
-        gen.generate_model_config("ctx")
+    for bad in (0, False, ""):
+        params = dict(mock_params, table_ids=bad)
+        gen = SpannerConfigGenerator(params)
+        with pytest.raises(
+            ValueError, match="table_ids must be a list of non-empty strings"
+        ):
+            gen.generate_model_config("ctx")
+
+    # Empty list or None omits table_ids cleanly
+    for empty in (None, []):
+        params = dict(mock_params, table_ids=empty)
+        gen = SpannerConfigGenerator(params)
+        m_config = yaml.safe_load(gen.generate_model_config("ctx"))
+        db_ref = m_config["context"]["datasource_references"]["spanner_reference"][
+            "database_reference"
+        ]
+        assert "table_ids" not in db_ref

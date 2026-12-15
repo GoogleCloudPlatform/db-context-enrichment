@@ -1416,7 +1416,16 @@ def test_parse_table_ids_placeholders_and_malformed(tmp_path):
         _parse_table_ids_from_state_md,
     )
 
-    for placeholder in ("(none)", "(none — all tables)", "(N/A)", "None", "[]"):
+    for placeholder in (
+        "(none)",
+        "(none — all tables)",
+        "(all tables)",
+        "(all collections)",
+        "all collections",
+        "(N/A)",
+        "None",
+        "[]",
+    ):
         p = tmp_path / "state.md"
         p.write_text(f"## Active Database\n- **Table Ids**: {placeholder}\n")
         assert _parse_table_ids_from_state_md(str(p)) is None
@@ -1426,6 +1435,14 @@ def test_parse_table_ids_placeholders_and_malformed(tmp_path):
         p.write_text(f"## Active Database\n- **Table Ids**: {bad}\n")
         with pytest.raises(ValueError, match="Malformed"):
             _parse_table_ids_from_state_md(str(p))
+
+    # Malformed multiline sub-bullet should report the offending sub-bullet text, not ''
+    p_bad_bullet = tmp_path / "bad_bullet.md"
+    p_bad_bullet.write_text(
+        "## Active Database\n- **Table Ids**:\n  - accounts\n  - orders (hot table)\n"
+    )
+    with pytest.raises(ValueError, match=r"orders \(hot table\)"):
+        _parse_table_ids_from_state_md(str(p_bad_bullet))
 
     # Active Database section wins over stale Notes bullet
     p_sec = tmp_path / "sec_state.md"
@@ -1551,11 +1568,12 @@ def test_parse_table_ids_active_db_scoping_and_identifier_edge_cases(tmp_path):
     )
     assert _parse_table_ids_from_state_md(str(stale_notes)) is None
 
-    # 2. Real identifiers starting with nil/null/none and Unicode/#/quoted spaces are preserved
+    # 2. Real identifiers starting with nil/null/none, Unicode/#, quoted spaces,
+    # and 2-part SQL-quoted identifiers are preserved intact.
     edge_ids = tmp_path / "edge_ids.md"
     edge_ids.write_text(
         "## Active Database\n"
-        "- **Table Ids**: [nil-orders, null_events, données, tbl#1, `my table`]\n",
+        '- **Table Ids**: [nil-orders, null_events, données, tbl#1, `my table`, "sales"."orders", `sch`.`Orders`]\n',
         encoding="utf-8",
     )
     assert _parse_table_ids_from_state_md(str(edge_ids)) == [
@@ -1564,4 +1582,6 @@ def test_parse_table_ids_active_db_scoping_and_identifier_edge_cases(tmp_path):
         "données",
         "tbl#1",
         "my table",
+        '"sales"."orders"',
+        "`sch`.`Orders`",
     ]

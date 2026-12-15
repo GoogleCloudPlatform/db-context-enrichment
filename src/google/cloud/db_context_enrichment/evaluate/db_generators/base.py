@@ -50,13 +50,17 @@ class BaseDBConfigGenerator(ABC):
 
     def _get_table_ids(self) -> list[str] | None:
         """Returns validated optional table_ids from params, or None."""
-        table_ids = self.params.get("table_ids") or self.params.get("tables")
-        if not table_ids:
+        table_ids = self.params.get("table_ids")
+        if table_ids is None:
+            table_ids = self.params.get("tables")
+        if table_ids is None:
             return None
         if not isinstance(table_ids, list) or not all(
             isinstance(t, str) and t.strip() for t in table_ids
         ):
             raise ValueError("table_ids must be a list of non-empty strings")
+        if not table_ids:
+            return None
         return [t.strip() for t in table_ids]
 
     def generate_model_config(self, context_set_id: str) -> str:

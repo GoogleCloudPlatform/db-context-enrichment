@@ -207,7 +207,7 @@ def _parse_graph_ids_from_state_md(state_md_path: str) -> list[str] | None:
 
 
 _EMPTY_PLACEHOLDER_RE = re.compile(
-    r"^(?:(?:none|n/a|null|nil|all\s+tables)|\(\s*(?:none|n/a|null|nil|all\s+tables)(?:\b.*)?\))$",
+    r"^(?:(?:none|n/a|null|nil|all\s+(?:tables|collections))|\(\s*(?:none|n/a|null|nil|all\s+(?:tables|collections))(?:\b.*)?\))$",
     re.IGNORECASE,
 )
 _VALID_ID_TOKEN_RE = re.compile(r'^[\w.$#"`:/-]+$', re.UNICODE)
@@ -234,20 +234,28 @@ def _extract_active_db_section(content: str) -> tuple[str, bool]:
 def _strip_outer_quotes(token: str) -> tuple[str, bool]:
     s = token.strip()
     if len(s) >= 2 and s[0] == s[-1] and s[0] in ("'", '"', "`"):
-        return s[1:-1].strip(), True
+        quote = s[0]
+        # Only unwrap when the outer quote spans the whole token rather than
+        # closing early (e.g. `"sales"."orders"` or `` `sch`.`Orders` ``).
+        if quote not in s[1:-1]:
+            return s[1:-1].strip(), True
     return s, False
 
 
 def _validate_list_items(
-    items: list[tuple[str, bool]], raw_val: str, field_name: str
+    items: list[tuple[str, bool]],
+    raw_val: str,
+    field_name: str,
+    raw_items: list[str] | None = None,
 ) -> list[str]:
     validated: list[str] = []
-    for item, was_quoted in items:
+    for idx, (item, was_quoted) in enumerate(items):
         rx = _VALID_QUOTED_ID_TOKEN_RE if was_quoted else _VALID_ID_TOKEN_RE
         if not rx.match(item):
+            display_raw = raw_items[idx] if raw_items is not None else raw_val
             raise ValueError(
                 f"Malformed `{field_name}` value in experiment_state.md: "
-                f"{raw_val!r} (invalid identifier {item!r}). Expected a comma-separated "
+                f"{display_raw!r} (invalid identifier {item!r}). Expected a comma-separated "
                 "or bracketed list of table/graph IDs, or `(none)`."
             )
         validated.append(item)
@@ -289,6 +297,7 @@ def _parse_list_field_from_state_md(
     if not val_str:
         after_match = search_buf[match.end() :]
         bullet_items = []
+        raw_bullets = []
         for line in after_match.splitlines():
             line_stripped = line.strip()
             if not line_stripped:
@@ -302,6 +311,7 @@ def _parse_list_field_from_state_md(
                 item, was_quoted = _strip_outer_quotes(raw_item)
                 if item and not _is_empty_placeholder(item):
                     bullet_items.append((item, was_quoted))
+                    raw_bullets.append(raw_item)
             elif (
                 line_stripped.startswith("#")
                 or line_stripped.startswith("- **")
@@ -312,7 +322,9 @@ def _parse_list_field_from_state_md(
                 break
         if not bullet_items:
             return None
-        return _validate_list_items(bullet_items, raw_line, display_name)
+        return _validate_list_items(
+            bullet_items, raw_line, display_name, raw_items=raw_bullets
+        )
 
     # Handle explicit empty / none / parenthesized placeholder indicators
     if _is_empty_placeholder(val_str):

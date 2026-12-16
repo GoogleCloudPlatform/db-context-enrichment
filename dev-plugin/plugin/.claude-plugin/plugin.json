@@ -18,7 +18,7 @@
     "toolbox": {
       "command": "uvx",
       "args": [
-        "toolbox-server@1.14.0",
+        "toolbox-server@1.20.0",
         "--config",
         ".context-engineering/tools.yaml",
         "--stdio"

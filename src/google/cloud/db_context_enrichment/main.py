@@ -2,6 +2,7 @@ import json
 import os
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 
 from google.cloud.db_context_enrichment.common import (
     context_mutator,
@@ -24,6 +25,8 @@ mcp = FastMCP("Context Engineering Agent MCP")
 async def generate_dataset(
     dataset_entries_json: str,
     output_file_path: str,
+    overwrite: bool = False,
+    merge: bool = False,
 ) -> str:
     """
     Validates a list of evaluation dataset entries and saves them to a JSON file. This is the REQUIRED tool for generating 'golden' datasets.
@@ -41,13 +44,21 @@ async def generate_dataset(
                              Each item should have "id", "database", "nlq", and "golden_sql" keys.
                              Example: '[{"id": "eval_001", "database": "my_db", "nlq": "Count users", "golden_sql": "SELECT COUNT(*) FROM users"}]'
         output_file_path: The absolute path where the dataset JSON file should be saved.
+        overwrite: If True, explicitly replace an existing non-empty dataset file.
+        merge: If True, append new entries and update matching IDs in an existing dataset file. Mutually exclusive with overwrite=True.
 
     Returns:
-        The absolute file path where the dataset was saved.
+        A status message with the target file path and entry counts, or an error.
     """
-    return await dataset_generator.generate_dataset(
-        dataset_entries_json, output_file_path
+    result = await dataset_generator.generate_dataset(
+        dataset_entries_json,
+        output_file_path,
+        overwrite=overwrite,
+        merge=merge,
     )
+    if result.startswith("Error saving dataset:"):
+        raise ToolError(result)
+    return result
 
 
 @mcp.tool

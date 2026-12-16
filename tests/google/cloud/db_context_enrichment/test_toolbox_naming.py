@@ -104,8 +104,9 @@ def test_init_reference_templates_fit_mcp_tool_name_limit():
             assert tool.get("source") == source_name, (
                 f"{ref_file.name}: tool '{tool_name}' source mismatch"
             )
-            full_len = len(MCP_TOOLBOX_PREFIX) + len(tool_name)
-            assert full_len <= MCP_TOOL_NAME_MAX_LENGTH, (
-                f"{ref_file.name}: '{MCP_TOOLBOX_PREFIX}{tool_name}' is {full_len} chars "
-                f"(> {MCP_TOOL_NAME_MAX_LENGTH})"
+            assert len(tool_name) <= MCP_TOOLBOX_TOOL_MAX_LENGTH, (
+                f"{ref_file.name}: tool '{tool_name}' length ({len(tool_name)} chars) "
+                f"exceeds max {MCP_TOOLBOX_TOOL_MAX_LENGTH} chars "
+                f"(prefixed '{MCP_TOOLBOX_PREFIX}{tool_name}' is "
+                f"{len(MCP_TOOLBOX_PREFIX) + len(tool_name)} > {MCP_TOOL_NAME_MAX_LENGTH} chars)"
             )

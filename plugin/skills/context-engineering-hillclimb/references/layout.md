@@ -59,7 +59,7 @@ Workspace-level, written only by `context-engineering-init` (first experiment, o
 
 ## Database
 - **Config**: ./.context-engineering/tools.yaml
-- **Default DB source**: my-alloydb
+- **Default DB source**: alloydb
 
 ## Enrichment sources
 - ./docs/design.md
@@ -102,9 +102,9 @@ Example:
 
 ## Active Database
 - **Config**: ./.context-engineering/tools.yaml
-- **Source Name**: my-alloydb
+- **Source Name**: alloydb
 - **Type**: alloydb-postgres
-- **Tools**: my-alloydb-list-schemas, my-alloydb-execute-sql
+- **Tools**: alloydb-list-schemas, alloydb-execute-sql
 - **Graph Ids**: []
 
 ## Iteration Log

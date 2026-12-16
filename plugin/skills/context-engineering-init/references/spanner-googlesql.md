@@ -1,7 +1,7 @@
 ## Spanner GoogleSQL
 
 **Required Information:**
-- Data Source Name (e.g., `my-spanner-db`)
+- Data Source Name (e.g., `spanner`; keep ≤ 7 chars for MCP tool-name compatibility)
 - Google Cloud Project ID
 - Instance ID
 - Database Name

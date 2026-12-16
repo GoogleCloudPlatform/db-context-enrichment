@@ -1,7 +1,7 @@
 ## Cloud SQL MySQL
 
 **Required Information:**
-- Data Source Name (e.g., `my-mysql-db`)
+- Data Source Name (e.g., `mysql`; keep ≤ 7 chars for MCP tool-name compatibility)
 - Google Cloud Project ID
 - Region
 - Instance Name

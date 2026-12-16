@@ -8,7 +8,7 @@ To configure a custom or pluggable engine, set `type: custom` (or supply explici
 
 ```yaml
 kind: source
-name: my_custom_db
+name: custom                 # keep <= 7 chars for MCP tool-name compatibility
 type: custom
 dialect: googlesql           # SQL dialect (e.g., googlesql, postgres, sqlite, etc.)
 connector_class: my_package.connectors.CustomDB
@@ -19,15 +19,15 @@ server: /custom/endpoint
 max_executions_per_minute: 100
 ---
 kind: tool
-name: my_custom_db-list-schemas
+name: custom-list-schemas
 type: my_custom-list-schemas
-source: my_custom_db
+source: custom
 description: List tables and schemas for the target custom database.
 ---
 kind: tool
-name: my_custom_db-execute-sql
+name: custom-execute-sql
 type: my_custom-execute-sql
-source: my_custom_db
+source: custom
 description: Execute SQL queries against the target custom database.
 ```
 

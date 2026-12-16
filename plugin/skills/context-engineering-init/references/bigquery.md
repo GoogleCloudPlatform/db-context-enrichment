@@ -1,7 +1,7 @@
 ## BigQuery
 
 **Required Information:**
-- Data Source Name (e.g., `my-bigquery-db`)
+- Data Source Name (e.g., `bq`; keep ≤ 7 chars for MCP tool-name compatibility)
 - Google Cloud Project ID
 - Dataset ID
 - *(Optional)* Dataset location (e.g., `US`, `EU`, `us-central1`)

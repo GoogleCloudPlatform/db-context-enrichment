@@ -8,7 +8,7 @@ Commands in parentheses are examples — the agent may use its own approach.
 
 ### Environment
 - **`uv` installed** — required to run Toolbox and Evalbench via `uvx`. (Example: `uv --version`; install via `curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`.)
-- **Evalbench reachable** — required by `context-engineering-evaluate`; verifying also warms the uvx cache so the first `evaluate` run is fast. (Example: `uvx google-evalbench@1.19.0 --help`.)
+- **Evalbench reachable** — required by `context-engineering-evaluate`; verifying also warms the uvx cache so the first `evaluate` run is fast. (Example: `uvx google-evalbench@1.23.0 --help`; requires Python >=3.11, auto-managed by `uvx` unless offline.)
 
 ### GCP authentication
 - **ADC configured** — required by every GCP API call (Context Set server, QueryData, Dataplex). (Example: `gcloud auth application-default print-access-token`; fix via `gcloud auth application-default login`.)
@@ -34,7 +34,7 @@ Commands in parentheses are examples — the agent may use its own approach.
 - **`workspace_state.md` present and complete** — required by every skill that starts or resumes an experiment. Check `.context-engineering/workspace_state.md` has `Project`, `Location`, `Default DB source`, `Auto-approve uploads` (enrichment sources may be `(none)`), that `Default DB source` names a source in `tools.yaml`, and that `Location` is still in `list_context_set_locations(Project)`. Missing → run **Record the workspace inputs** in [`SKILL.md`](../SKILL.md); incomplete → ask only for the missing bullets.
 - **Toolbox server in sync with `tools.yaml`** — required for the agent to see the sources. For every `kind: source` in `tools.yaml`, the corresponding `<source>-list-schemas` / `<source>-execute-sql` tools must be present in the agent's tool list. Any source present in the file but absent from the tool list → the server was started before that source was added (or the user edited the file by hand): **tell the user to restart the `toolbox` MCP server** (instructions in [`SKILL.md`](../SKILL.md)) and re-check.
 - **Experiment source still configured** — required by every skill running inside an experiment. The **Source Name** under `## Active Database` in the experiment's `experiment_state.md` must exist in `tools.yaml`. Missing → the user removed or renamed it; ask them to restore it (or add it back via the Add sub-workflow) rather than silently picking another source.
-- **DB source reachable** — required by any Toolbox invocation on that source. For each configured `<source>` in `tools.yaml`, verify Toolbox can list its schemas standalone. On failure, surface the error verbatim; common causes are ADC, wrong project/region, DB IAM, or network. (Example: `uvx toolbox-server@1.14.0 --config .context-engineering/tools.yaml invoke <source>-list-schemas`.)
+- **DB source reachable** — required by any Toolbox invocation on that source. For each configured `<source>` in `tools.yaml`, verify Toolbox can list its schemas standalone. On failure, surface the error verbatim; common causes are ADC, wrong project/region, DB IAM, or network. (Example: `uvx toolbox-server@1.20.0 --config .context-engineering/tools.yaml invoke <source>-list-schemas`.)
 
 ---
 
@@ -45,4 +45,4 @@ Commands in parentheses are examples — the agent may use its own approach.
 - **MCP restart required whenever `tools.yaml` changes — by this skill or by the user:** the `toolbox` MCP server reads `.context-engineering/tools.yaml` only at startup. Standalone validation (`uvx toolbox-server … invoke`) sees the new file immediately, which makes the stale server easy to miss. Symptoms: a source that is in `tools.yaml` has no `<source>-list-schemas` tool, or a tool still reflects a connection value that the user has since edited. Fix: restart the `toolbox` server with the per-client instructions in [`SKILL.md`](../SKILL.md), then re-run the *Toolbox server in sync* check.
 - **AlloyDB requires `cluster` + `instance`; Cloud SQL only `instance`.**
 - **Spanner uses ADC; verification fails without `gcloud auth application-default login`.**
-- **Evalbench cold-cache:** first `uvx google-evalbench@1.19.0` can take minutes to download; verifying `Evalbench reachable` warms the cache so downstream `evaluate` runs are fast.
+- **Evalbench cold-cache:** first `uvx google-evalbench@1.23.0` can take minutes to download; verifying `Evalbench reachable` warms the cache so downstream `evaluate` runs are fast.

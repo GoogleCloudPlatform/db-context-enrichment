@@ -19,6 +19,8 @@ region: <region>
 cluster: <cluster_id>
 instance: <instance_id>
 database: <database_name>
+# Optional: set ipType to PRIVATE or PSC when the instance does not use PUBLIC IP (defaults to PUBLIC). Note: EvalBench <=1.23.0 connects over public IP only.
+# ipType: PRIVATE
 ---
 kind: tool
 name: <data_source_name>-list-schemas

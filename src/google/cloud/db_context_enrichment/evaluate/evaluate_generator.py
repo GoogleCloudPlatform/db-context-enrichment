@@ -38,6 +38,8 @@ def generate_evalbench_configs(
     context_set_id: str,
     toolbox_config_path: str,
     toolbox_source_name: str,
+    execs_per_minute: int | None = None,
+    sqlgen_runners: int | None = None,
 ) -> None:
     """
     Main entrypoint: Generates Evalbench-compatible YAML configurations natively using
@@ -46,17 +48,35 @@ def generate_evalbench_configs(
     All output files land under `<output_dir>/eval_configs/`. The generated
     `run_config.yaml` also points evalbench at `<output_dir>/eval_reports/`
     for its results.
+
+    Optional `execs_per_minute` and `sqlgen_runners` overrides replace the
+    engine's built-in defaults (`DEFAULT_EXECS_PER_MINUTE` / `DEFAULT_SQLGEN_RUNNERS`).
     """
+    if execs_per_minute is not None:
+        _validate_positive_int("execs_per_minute", execs_per_minute)
+    if sqlgen_runners is not None:
+        _validate_positive_int("sqlgen_runners", sqlgen_runners)
+
     state_md_path = _find_experiment_state_md(output_dir)
     params = _extract_toolbox_params(
         toolbox_config_path, toolbox_source_name, state_md_path
     )
     generator = _get_db_generator(params)
 
+    effective_sqlgen_runners = (
+        generator.DEFAULT_SQLGEN_RUNNERS if sqlgen_runners is None else sqlgen_runners
+    )
+
     db_config_yaml = generator.generate_db_config()
-    model_config_yaml = generator.generate_model_config(context_set_id)
+    model_config_yaml = _apply_model_execs_per_minute(
+        generator.generate_model_config(context_set_id),
+        generator.DEFAULT_EXECS_PER_MINUTE,
+        execs_per_minute,
+    )
     llmrater_config_yaml = _generate_llmrater_config(params.get("project"))
-    run_config_yaml = _generate_run_config(output_dir, generator.DIALECT)
+    run_config_yaml = _generate_run_config(
+        output_dir, generator.DIALECT, sqlgen_runners=effective_sqlgen_runners
+    )
 
     # Convert simplified dataset to EvalBench standard format
     golden_queries_json = _convert_dataset(dataset_path, generator.DIALECT)
@@ -375,7 +395,37 @@ def _get_db_generator(params: dict[str, Any]) -> BaseDBConfigGenerator:
     return generators[source_type](params)
 
 
-def _generate_run_config(output_dir: str, dialect: str) -> str:
+def _validate_positive_int(name: str, value: Any) -> int:
+    """Validates that a pacing or concurrency setting is a positive integer."""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer, got: {value!r}")
+    return value
+
+
+def _apply_model_execs_per_minute(
+    model_config_yaml: str,
+    default_execs_per_minute: int,
+    override: int | None,
+) -> str:
+    """Ensures `execs_per_minute` is set on `model_config.yaml`."""
+    cfg = yaml.safe_load(model_config_yaml)
+    if not isinstance(cfg, dict):
+        return model_config_yaml
+    if override is not None:
+        cfg["execs_per_minute"] = override
+    elif cfg.get("execs_per_minute") is None:
+        cfg["execs_per_minute"] = default_execs_per_minute
+    else:
+        _validate_positive_int("execs_per_minute", cfg["execs_per_minute"])
+        return model_config_yaml
+    return yaml.safe_dump(cfg, sort_keys=False, default_flow_style=False).strip()
+
+
+def _generate_run_config(
+    output_dir: str,
+    dialect: str,
+    sqlgen_runners: int = BaseDBConfigGenerator.DEFAULT_SQLGEN_RUNNERS,
+) -> str:
     """Generates the main EvalBench Run Experiment scaffolding.
 
     Path values embedded in the YAML are normalized to POSIX separators so
@@ -410,7 +460,7 @@ def _generate_run_config(output_dir: str, dialect: str) -> str:
         ############################################################
         runners:
           eval_runners: 4
-          sqlgen_runners: 5
+          sqlgen_runners: {sqlgen_runners}
 
         ############################################################
         ### Scorer Related Configs

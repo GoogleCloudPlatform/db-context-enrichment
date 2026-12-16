@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import pytest
+import yaml
 
 from google.cloud.db_context_enrichment.main import (
     evaluate_generalizability,
@@ -160,6 +161,35 @@ instance: test-i
         assert (eval_dir / "run_config.yaml").exists()
         assert (eval_dir / "llmrater_config.yaml").exists()
         assert (eval_dir / "golden_queries.json").exists()
+
+        model_cfg = yaml.safe_load((eval_dir / "model_config.yaml").read_text())
+        run_cfg = yaml.safe_load((eval_dir / "run_config.yaml").read_text())
+        assert model_cfg["execs_per_minute"] == 60
+        assert run_cfg["runners"]["sqlgen_runners"] == 10
+
+        override_out = str(tmp_path / "override_exp")
+        generate_evalbench_configs(
+            output_dir=override_out,
+            dataset_path=str(golden_file),
+            context_set_id="test_ctx_id",
+            toolbox_config_path=str(tools_file),
+            toolbox_source_name="my-bigtable-source",
+            execs_per_minute=25,
+            sqlgen_runners=4,
+        )
+        override_dir = tmp_path / "override_exp" / "eval_configs"
+        assert (
+            yaml.safe_load((override_dir / "model_config.yaml").read_text())[
+                "execs_per_minute"
+            ]
+            == 25
+        )
+        assert (
+            yaml.safe_load((override_dir / "run_config.yaml").read_text())["runners"][
+                "sqlgen_runners"
+            ]
+            == 4
+        )
     finally:
         os.chdir(cwd)
 

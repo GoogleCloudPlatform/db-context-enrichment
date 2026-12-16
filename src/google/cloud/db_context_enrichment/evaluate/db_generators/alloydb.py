@@ -13,6 +13,11 @@ class AlloyDBConfigGenerator(BaseDBConfigGenerator):
 
     SOURCE_TYPE = "alloydb-postgres"
     DIALECT = "postgres"
+    # AlloyDB's ExecuteSql API has a default 100 RPM per-project/region quota,
+    # and each QueryData call issues multiple ExecuteSql requests (schema
+    # lookup plus query execution). Keep defaults conservative to avoid 429s.
+    DEFAULT_EXECS_PER_MINUTE = 20
+    DEFAULT_SQLGEN_RUNNERS = 2
     REQUIRED_FIELDS = BaseDBConfigGenerator.REQUIRED_FIELDS | {
         "project",
         "region",

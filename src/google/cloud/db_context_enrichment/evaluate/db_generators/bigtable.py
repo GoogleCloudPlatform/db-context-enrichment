@@ -14,6 +14,9 @@ class BigtableConfigGenerator(BaseDBConfigGenerator):
 
     SOURCE_TYPE = "bigtable"
     DIALECT = "bigtable"
+    # Bigtable scales horizontally and supports higher evaluation concurrency.
+    DEFAULT_EXECS_PER_MINUTE = 60
+    DEFAULT_SQLGEN_RUNNERS = 10
     REQUIRED_FIELDS = {"project", "instance"}
 
     def generate_db_config(self) -> str:

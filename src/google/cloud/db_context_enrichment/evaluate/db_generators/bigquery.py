@@ -13,6 +13,9 @@ class BigQueryConfigGenerator(BaseDBConfigGenerator):
 
     SOURCE_TYPE = "bigquery"
     DIALECT = "googlesql"
+    # BigQuery is serverless and supports higher evaluation concurrency.
+    DEFAULT_EXECS_PER_MINUTE = 60
+    DEFAULT_SQLGEN_RUNNERS = 10
     # The toolbox BigQuery source has no `dataset` field; the target dataset is
     # declared via `allowedDatasets`, which must contain exactly one entry.
     REQUIRED_FIELDS = BaseDBConfigGenerator.REQUIRED_FIELDS | {

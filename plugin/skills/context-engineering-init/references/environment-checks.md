@@ -25,7 +25,7 @@ Commands in parentheses are examples — the agent may use its own approach.
 - **Context Set access** — required by every Context Set tool and by QueryData's context lookup. Probe by calling `get_context_set(projectId=<project>, location=<location>, contextSetId=preflight-probe-does-not-exist)` in the chosen `<location>` (or `us-central1` if not yet chosen) — a well-formed identity that is known not to exist. Interpret the outcome:
   - **NOT_FOUND** (including plain text `"Resource was not found."` in `content[0].text` with `isError: true`) → the request was authenticated and authorized and reached the API; the probe **passes**. This is the expected result.
   - **UNAUTHENTICATED** → ADC is missing or expired; point the user back to the GCP authentication checks above.
-  - **PERMISSION_DENIED** → surface the error verbatim and ask the user to request the appropriate Context Set IAM role from their IAM admin.
+  - **PERMISSION_DENIED** → surface the error verbatim and ask the user to request the required Context Set IAM roles from their IAM admin (`roles/mcp.toolUser`, `roles/dataplex.catalogEditor` or `roles/dataplex.catalogAdmin`, and `roles/serviceusage.serviceUsageConsumer`).
   - Anything else → surface the error verbatim; do not guess at the cause.
 - **GDA access** — required by QueryData (used by `evaluate`). Probe by attempting a lightweight QueryData call in `<project>`. On 403, same handling.
 

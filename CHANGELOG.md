@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.3](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.8.2...v0.8.3) (2026-12-18)
+
+
+### Features
+
+* **evaluate:** support table_ids scoping for Spanner, Cloud SQL, and AlloyDB ([#244](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/244)) ([14d5897](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/14d589724643649f9441fc2251d9c7b534617b8c))
+
+
+### Bug Fixes
+
+* **dataset:** guard generate_dataset against silent overwrites and add merge mode ([#245](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/245)) ([2c05aea](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/2c05aea65eb764f186364d4ad5f327ceb60ccb38))
+* **skills:** align AlloyDB evaluate and init templates with tools.yaml schema and ADC ([#246](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/246)) ([d9d2796](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/d9d2796b75950f181ca53b8fa893e617a1448e57))
+* **skills:** guard Toolbox source-name lengths against 64-char MCP limit ([#249](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/249)) ([7366ba3](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/7366ba3341c0e904ad9ee4a5c95af5384ebc4313))
+
 ## [0.8.2](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.8.1...v0.8.2) (2026-11-16)
 
 

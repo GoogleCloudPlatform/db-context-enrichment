@@ -39,11 +39,14 @@ def test_generate_model_config(mock_params):
     )
     m_config = yaml.safe_load(model_config_yaml)
 
+    assert gen.DEFAULT_EXECS_PER_MINUTE == 60
+    assert gen.DEFAULT_SQLGEN_RUNNERS == 10
     assert m_config == {
         "generator": "query_data_api",
         "project_id": "test-project",
         "location": "global",
         "use_rest_api": True,
+        "execs_per_minute": 60,
         "context": {
             "datasource_references": {
                 "bigtable_reference": {

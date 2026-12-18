@@ -44,11 +44,14 @@ def test_generate_model_config(mock_params):
     )
     m_config = yaml.safe_load(model_config_yaml)
 
+    assert gen.DEFAULT_EXECS_PER_MINUTE == 30
+    assert gen.DEFAULT_SQLGEN_RUNNERS == 5
     assert m_config == {
         "generator": "query_data_api",
         "project_id": "cloud-db-nl2sql",
         "location": "us-central1",
         "use_rest_api": True,
+        "execs_per_minute": 30,
         "context": {
             "datasource_references": {
                 "firestore_reference": {
@@ -82,6 +85,7 @@ def test_generate_model_config_no_collections(mock_params):
         "project_id": "cloud-db-nl2sql",
         "location": "global",
         "use_rest_api": True,
+        "execs_per_minute": 30,
         "context": {
             "datasource_references": {
                 "firestore_reference": {

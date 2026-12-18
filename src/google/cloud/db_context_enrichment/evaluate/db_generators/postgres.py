@@ -13,6 +13,8 @@ class PostgresConfigGenerator(BaseDBConfigGenerator):
 
     SOURCE_TYPE = "cloud-sql-postgres"
     DIALECT = "postgres"
+    DEFAULT_EXECS_PER_MINUTE = 30
+    DEFAULT_SQLGEN_RUNNERS = 5
     REQUIRED_FIELDS = BaseDBConfigGenerator.REQUIRED_FIELDS | {
         "project",
         "region",

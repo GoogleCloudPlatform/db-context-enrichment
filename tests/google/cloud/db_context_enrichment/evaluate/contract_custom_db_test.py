@@ -297,6 +297,7 @@ def test_contract_option2_external_package_spi_end_to_end(monkeypatch):
     )
     model_config = yaml.safe_load(written_files[model_config_path])
     assert model_config["generator"] == "query_data_api"
+    assert model_config["execs_per_minute"] == 30
     assert model_config["context"]["datasource_references"] == {
         "snowflake_reference": {
             "account_id": "xy99881",
@@ -304,10 +305,11 @@ def test_contract_option2_external_package_spi_end_to_end(monkeypatch):
         }
     }
 
-    # 3. Verify run_config.yaml captured dialect
+    # 3. Verify run_config.yaml captured dialect and inherited default sqlgen_runners
     run_config_path = next(p for p in written_files if p.endswith("run_config.yaml"))
     run_config = yaml.safe_load(written_files[run_config_path])
     assert run_config["dialect"] == "snowflake"
+    assert run_config["runners"]["sqlgen_runners"] == 5
 
 
 def test_contract_option2_external_package_validation_enforced(monkeypatch):
@@ -354,3 +356,70 @@ def test_contract_option2_external_package_validation_enforced(monkeypatch):
                     toolbox_config_path="/tools.yaml",
                     toolbox_source_name="broken-source",
                 )
+
+
+def test_contract_option2_legacy_plugin_injects_default_execs_per_minute(
+    tmp_path, monkeypatch
+):
+    """External plugins overriding generate_model_config(self, context_set_id) still
+    receive DEFAULT_EXECS_PER_MINUTE and honor DEFAULT_SQLGEN_RUNNERS.
+    """
+
+    class LegacyExternalGenerator(BaseDBConfigGenerator):
+        SOURCE_TYPE = "legacy_db"
+        DIALECT = "sql"
+        REQUIRED_FIELDS = {"database"}
+        DEFAULT_SQLGEN_RUNNERS = 3
+
+        def generate_db_config(self) -> str:
+            return yaml.safe_dump({"db_type": "custom", "dialect": self.DIALECT})
+
+        def build_datasource_reference(self, context_set_id: str) -> dict[str, Any]:
+            return {}
+
+        def generate_model_config(self, context_set_id: str) -> str:
+            return yaml.safe_dump(
+                {"generator": "custom", "context_set_id": context_set_id},
+                sort_keys=False,
+            ).strip()
+
+    mock_mod = types.ModuleType("legacy_plugin")
+    mock_mod.CUSTOM_GENERATORS = {"legacy_db": LegacyExternalGenerator}
+    monkeypatch.setenv("AUTOCTX_CUSTOM_GENERATORS", "legacy_plugin")
+
+    tools_yaml = tmp_path / "tools.yaml"
+    tools_yaml.write_text(
+        "kind: source\nname: legacy\ntype: legacy_db\ndatabase: db1\n"
+    )
+    dataset_json = tmp_path / "dataset.json"
+    dataset_json.write_text(
+        json.dumps(
+            [{"id": "1", "database": "db1", "nlq": "q", "golden_sql": "SELECT 1"}]
+        )
+    )
+    out_dir = tmp_path / "out"
+
+    with patch(
+        "google.cloud.db_context_enrichment.evaluate.evaluate_generator.importlib.import_module",
+        return_value=mock_mod,
+    ):
+        generate_evalbench_configs(
+            output_dir=str(out_dir),
+            dataset_path=str(dataset_json),
+            context_set_id="ctx-1",
+            toolbox_config_path=str(tools_yaml),
+            toolbox_source_name="legacy",
+        )
+
+    assert (
+        yaml.safe_load((out_dir / "eval_configs" / "model_config.yaml").read_text())[
+            "execs_per_minute"
+        ]
+        == 30
+    )
+    assert (
+        yaml.safe_load((out_dir / "eval_configs" / "run_config.yaml").read_text())[
+            "runners"
+        ]["sqlgen_runners"]
+        == 3
+    )

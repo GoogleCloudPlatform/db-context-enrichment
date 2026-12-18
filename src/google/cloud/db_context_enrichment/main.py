@@ -180,6 +180,8 @@ def generate_evalbench_configs(
     context_set_id: str,
     toolbox_config_path: str,
     toolbox_source_name: str,
+    execs_per_minute: int | None = None,
+    sqlgen_runners: int | None = None,
 ) -> str:
     """
     Generates Evalbench YAML configurations and converts the user-facing golden dataset to be compatible for evaluation, saving all files directly to disk.
@@ -200,6 +202,8 @@ def generate_evalbench_configs(
         context_set_id: Full ContextSet resource name to evaluate against.
         toolbox_config_path: The absolute path to the tools.yaml configuration file.
         toolbox_source_name: The name of the database source to use inside tools.yaml. The underlying source block must use a supported 'type' (alloydb-postgres, bigquery, bigtable, cloud-sql-mysql, cloud-sql-postgres, firestore, spanner, spanner-postgres, or custom).
+        execs_per_minute: Optional positive integer override for `execs_per_minute` in `model_config.yaml`. Defaults to an engine-specific rate limit (e.g., 20 for AlloyDB, 30 for Cloud SQL/Firestore, 60 for Spanner/BigQuery/Bigtable).
+        sqlgen_runners: Optional positive integer override for `runners.sqlgen_runners` in `run_config.yaml`. Defaults to an engine-specific concurrency (e.g., 2 for AlloyDB, 5 for Cloud SQL/Firestore, 10 for Spanner/BigQuery/Bigtable).
 
     Returns:
         A message indicating that the configuration files were successfully created.
@@ -210,6 +214,8 @@ def generate_evalbench_configs(
         context_set_id,
         toolbox_config_path,
         toolbox_source_name,
+        execs_per_minute=execs_per_minute,
+        sqlgen_runners=sqlgen_runners,
     )
     return f"Successfully generated all configs for evaluation in {output_dir}/eval_configs/"
 

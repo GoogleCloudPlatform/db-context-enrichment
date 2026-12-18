@@ -157,6 +157,7 @@ def test_generate_evalbench_configs():
         project_id: test-project
         location: us-central1
         use_rest_api: true
+        execs_per_minute: 30
         context:
           datasource_references:
             cloud_sql_reference:
@@ -1585,3 +1586,259 @@ def test_parse_table_ids_active_db_scoping_and_identifier_edge_cases(tmp_path):
         '"sales"."orders"',
         "`sch`.`Orders`",
     ]
+
+
+@pytest.mark.parametrize(
+    ("source_fields", "state_md", "expected_epm", "expected_runners"),
+    [
+        (
+            {
+                "type": "alloydb-postgres",
+                "project": "p",
+                "region": "us-central1",
+                "cluster": "c",
+                "instance": "i",
+                "database": "db",
+            },
+            None,
+            20,
+            2,
+        ),
+        (
+            {
+                "type": "cloud-sql-postgres",
+                "project": "p",
+                "region": "us-central1",
+                "instance": "i",
+                "database": "db",
+            },
+            None,
+            30,
+            5,
+        ),
+        (
+            {
+                "type": "cloud-sql-mysql",
+                "project": "p",
+                "region": "us-central1",
+                "instance": "i",
+                "database": "db",
+            },
+            None,
+            30,
+            5,
+        ),
+        (
+            {"type": "spanner", "project": "p", "instance": "i", "database": "db"},
+            None,
+            60,
+            10,
+        ),
+        (
+            {
+                "type": "spanner-postgres",
+                "project": "p",
+                "instance": "i",
+                "database": "db",
+            },
+            None,
+            60,
+            10,
+        ),
+        (
+            {"type": "bigquery", "project": "p", "allowedDatasets": ["ds"]},
+            "## Active Database\n- **Table Ids**: [orders]\n",
+            60,
+            10,
+        ),
+        ({"type": "bigtable", "project": "p", "instance": "i"}, None, 60, 10),
+        ({"type": "firestore", "project": "p", "database": "db"}, None, 30, 5),
+        ({"type": "custom", "connector_class": "my_pkg.Conn"}, None, 30, 5),
+    ],
+    ids=[
+        "alloydb",
+        "cloud-sql-postgres",
+        "cloud-sql-mysql",
+        "spanner-gsql",
+        "spanner-pg",
+        "bigquery",
+        "bigtable",
+        "firestore",
+        "custom",
+    ],
+)
+def test_generate_evalbench_configs_per_engine_pacing_defaults(
+    tmp_path, source_fields, state_md, expected_epm, expected_runners
+):
+    tools_yaml = tmp_path / "tools.yaml"
+    tools_yaml.write_text(
+        yaml.safe_dump({"kind": "source", "name": "src", **source_fields})
+    )
+    dataset_json = tmp_path / "dataset.json"
+    dataset_json.write_text(
+        json.dumps(
+            [{"id": "1", "database": "db", "nlq": "q", "golden_sql": "SELECT 1"}]
+        )
+    )
+    out_dir = tmp_path / "exp" / "v0" / "eval"
+    if state_md:
+        (tmp_path / "exp").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "exp" / "experiment_state.md").write_text(state_md)
+
+    generate_evalbench_configs(
+        output_dir=str(out_dir),
+        dataset_path=str(dataset_json),
+        context_set_id="projects/p/locations/global/contextSets/ctx-1",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="src",
+    )
+
+    model_cfg = yaml.safe_load(
+        (out_dir / "eval_configs" / "model_config.yaml").read_text()
+    )
+    run_cfg = yaml.safe_load((out_dir / "eval_configs" / "run_config.yaml").read_text())
+    assert model_cfg["execs_per_minute"] == expected_epm
+    assert run_cfg["runners"]["sqlgen_runners"] == expected_runners
+
+
+def test_generate_evalbench_configs_explicit_pacing_overrides(tmp_path):
+    tools_yaml = tmp_path / "tools.yaml"
+    tools_yaml.write_text(
+        yaml.safe_dump(
+            {
+                "kind": "source",
+                "name": "alloydb-src",
+                "type": "alloydb-postgres",
+                "project": "p",
+                "region": "us-central1",
+                "cluster": "c",
+                "instance": "i",
+                "database": "db",
+            }
+        )
+    )
+    dataset_json = tmp_path / "dataset.json"
+    dataset_json.write_text(
+        json.dumps(
+            [{"id": "1", "database": "db", "nlq": "q", "golden_sql": "SELECT 1"}]
+        )
+    )
+    out_dir = tmp_path / "out"
+
+    generate_evalbench_configs(
+        output_dir=str(out_dir),
+        dataset_path=str(dataset_json),
+        context_set_id="projects/p/locations/us-central1/contextSets/ctx-1",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="alloydb-src",
+        execs_per_minute=45,
+        sqlgen_runners=6,
+    )
+
+    model_cfg = yaml.safe_load(
+        (out_dir / "eval_configs" / "model_config.yaml").read_text()
+    )
+    run_cfg = yaml.safe_load((out_dir / "eval_configs" / "run_config.yaml").read_text())
+    db_cfg = yaml.safe_load((out_dir / "eval_configs" / "db_config.yaml").read_text())
+    assert model_cfg["execs_per_minute"] == 45
+    assert run_cfg["runners"]["sqlgen_runners"] == 6
+    assert db_cfg["max_executions_per_minute"] == 180
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"execs_per_minute": 0}, "execs_per_minute must be a positive integer"),
+        ({"execs_per_minute": True}, "execs_per_minute must be a positive integer"),
+        ({"execs_per_minute": 10.5}, "execs_per_minute must be a positive integer"),
+        ({"sqlgen_runners": 0}, "sqlgen_runners must be a positive integer"),
+        ({"sqlgen_runners": False}, "sqlgen_runners must be a positive integer"),
+        ({"sqlgen_runners": 2.5}, "sqlgen_runners must be a positive integer"),
+    ],
+)
+def test_generate_evalbench_configs_rejects_invalid_pacing(tmp_path, kwargs, match):
+    out_dir = tmp_path / "out"
+    with pytest.raises(ValueError, match=match):
+        generate_evalbench_configs(
+            output_dir=str(out_dir),
+            dataset_path=str(tmp_path / "missing_dataset.json"),
+            context_set_id="ctx",
+            toolbox_config_path=str(tmp_path / "missing_tools.yaml"),
+            toolbox_source_name="src",
+            **kwargs,
+        )
+    assert not (out_dir / "eval_configs").exists()
+
+
+def test_generate_evalbench_configs_custom_tools_yaml_execs_per_minute_passthrough(
+    tmp_path,
+):
+    dataset_json = tmp_path / "dataset.json"
+    dataset_json.write_text(
+        json.dumps(
+            [{"id": "1", "database": "db", "nlq": "q", "golden_sql": "SELECT 1"}]
+        )
+    )
+    tools_yaml = tmp_path / "tools.yaml"
+    tools_yaml.write_text(
+        yaml.safe_dump(
+            {
+                "kind": "source",
+                "name": "custom-src",
+                "type": "custom",
+                "generator_class": "my_pkg.Gen",
+                "execs_per_minute": 45,
+            }
+        )
+    )
+
+    out_passthrough = tmp_path / "passthrough"
+    generate_evalbench_configs(
+        output_dir=str(out_passthrough),
+        dataset_path=str(dataset_json),
+        context_set_id="ctx",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="custom-src",
+    )
+    assert (
+        yaml.safe_load(
+            (out_passthrough / "eval_configs" / "model_config.yaml").read_text()
+        )["execs_per_minute"]
+        == 45
+    )
+
+    out_override = tmp_path / "override"
+    generate_evalbench_configs(
+        output_dir=str(out_override),
+        dataset_path=str(dataset_json),
+        context_set_id="ctx",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="custom-src",
+        execs_per_minute=15,
+    )
+    assert (
+        yaml.safe_load(
+            (out_override / "eval_configs" / "model_config.yaml").read_text()
+        )["execs_per_minute"]
+        == 15
+    )
+
+    tools_yaml.write_text(
+        yaml.safe_dump(
+            {
+                "kind": "source",
+                "name": "custom-src",
+                "type": "custom",
+                "generator_class": "my_pkg.Gen",
+                "execs_per_minute": 0,
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="execs_per_minute must be a positive integer"):
+        generate_evalbench_configs(
+            output_dir=str(tmp_path / "bad"),
+            dataset_path=str(dataset_json),
+            context_set_id="ctx",
+            toolbox_config_path=str(tools_yaml),
+            toolbox_source_name="custom-src",
+        )

@@ -90,3 +90,13 @@ def test_generate_db_config_no_credentials():
     }
     assert "user_name" not in config
     assert "password" not in config
+
+
+def test_generate_model_config_with_table_ids(mock_params):
+    mock_params["tables"] = ["public.accounts", "public.transactions"]
+    gen = PostgresConfigGenerator(mock_params)
+    m_config = yaml.safe_load(gen.generate_model_config("ctx"))
+    db_ref = m_config["context"]["datasource_references"]["cloud_sql_reference"][
+        "database_reference"
+    ]
+    assert db_ref["table_ids"] == ["public.accounts", "public.transactions"]

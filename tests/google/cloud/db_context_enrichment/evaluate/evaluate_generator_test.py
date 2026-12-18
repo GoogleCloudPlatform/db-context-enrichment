@@ -1329,6 +1329,265 @@ def test_get_db_generator_plugin_transitive_import_error_does_not_mutate_sys_pat
         sys.modules.pop("broken_dep_plugin", None)
 
 
+def test_generate_evalbench_configs_spanner_table_ids_from_experiment_state_md(
+    tmp_path,
+):
+    tools_yaml, exp_dir, dataset_json = _write_spanner_workspace(
+        tmp_path,
+        graph_ids_line=(
+            '- **Graph Ids**: ["FraudGraph"]\n'
+            '- **Table Ids**: ["accounts", "merchants", "transactions"]'
+        ),
+    )
+    out_dir = exp_dir / "hillclimb" / "v1" / "eval"
+
+    generate_evalbench_configs(
+        output_dir=str(out_dir),
+        dataset_path=str(dataset_json),
+        context_set_id="projects/test-project/locations/us-central1/contextSets/context-123",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="spanner-source",
+    )
+
+    db_ref = _spanner_db_reference(out_dir)
+    assert db_ref["graph_ids"] == ["FraudGraph"]
+    assert db_ref["table_ids"] == ["accounts", "merchants", "transactions"]
+
+
+def test_generate_evalbench_configs_postgres_table_ids_from_experiment_state_md(
+    tmp_path,
+):
+    ce_dir = tmp_path / ".context-engineering"
+    exp_dir = ce_dir / "experiments" / "pg_exp"
+    (exp_dir / "hillclimb").mkdir(parents=True)
+    tools_yaml = ce_dir / "tools.yaml"
+    tools_yaml.write_text(
+        textwrap.dedent("""\
+            kind: source
+            name: pg-source
+            type: cloud-sql-postgres
+            project: test-project
+            region: europe-west4
+            instance: test-instance
+            database: validation_db
+        """)
+    )
+    (exp_dir / "hillclimb" / "experiment_state.md").write_text(
+        textwrap.dedent("""\
+            # Hill-Climbing Experiment: pg_exp
+
+            ## Active Database
+            - **Source Name**: pg-source
+            - **Type**: cloud-sql-postgres
+            - **Table Ids**: [public.accounts, public.transactions]
+        """)
+    )
+    dataset_json = exp_dir / "dataset.json"
+    dataset_json.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "1",
+                    "database": "validation_db",
+                    "nlq": "q",
+                    "golden_sql": "SELECT 1",
+                }
+            ]
+        )
+    )
+    out_dir = exp_dir / "hillclimb" / "v1" / "eval"
+    generate_evalbench_configs(
+        output_dir=str(out_dir),
+        dataset_path=str(dataset_json),
+        context_set_id="projects/test-project/locations/us-central1/contextSets/ctx",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="pg-source",
+    )
+    model_config = yaml.safe_load(
+        (out_dir / "eval_configs" / "model_config.yaml").read_text()
+    )
+    db_ref = model_config["context"]["datasource_references"]["cloud_sql_reference"][
+        "database_reference"
+    ]
+    assert db_ref["table_ids"] == ["public.accounts", "public.transactions"]
+
+
+def test_parse_table_ids_placeholders_and_malformed(tmp_path):
+    from google.cloud.db_context_enrichment.evaluate.evaluate_generator import (
+        _parse_table_ids_from_state_md,
+    )
+
+    for placeholder in (
+        "(none)",
+        "(none — all tables)",
+        "(all tables)",
+        "(all collections)",
+        "all collections",
+        "(N/A)",
+        "None",
+        "[]",
+    ):
+        p = tmp_path / "state.md"
+        p.write_text(f"## Active Database\n- **Table Ids**: {placeholder}\n")
+        assert _parse_table_ids_from_state_md(str(p)) is None
+
+    for bad in ("[a, b] (scoped to hot tables)", "| a | b |"):
+        p = tmp_path / "bad_state.md"
+        p.write_text(f"## Active Database\n- **Table Ids**: {bad}\n")
+        with pytest.raises(ValueError, match="Malformed"):
+            _parse_table_ids_from_state_md(str(p))
+
+    # Malformed multiline sub-bullet should report the offending sub-bullet text, not ''
+    p_bad_bullet = tmp_path / "bad_bullet.md"
+    p_bad_bullet.write_text(
+        "## Active Database\n- **Table Ids**:\n  - accounts\n  - orders (hot table)\n"
+    )
+    with pytest.raises(ValueError, match=r"orders \(hot table\)"):
+        _parse_table_ids_from_state_md(str(p_bad_bullet))
+
+    # Active Database section wins over stale Notes bullet
+    p_sec = tmp_path / "sec_state.md"
+    p_sec.write_text(
+        "## Notes\n- **Table Ids**: [stale_table]\n\n"
+        "## Active Database\n- **Table Ids**: [accounts, orders]\n"
+    )
+    assert _parse_table_ids_from_state_md(str(p_sec)) == ["accounts", "orders"]
+
+
+def test_mixed_case_spanner_emits_both_graph_and_table_ids(tmp_path):
+    ce_dir = tmp_path / ".context-engineering"
+    exp_dir = ce_dir / "experiments" / "sp_exp"
+    (exp_dir / "hillclimb").mkdir(parents=True)
+    tools_yaml = ce_dir / "tools.yaml"
+    tools_yaml.write_text(
+        "kind: source\n"
+        "name: my-sp\n"
+        "type: Spanner\n"
+        "project: p1\n"
+        "instance: inst1\n"
+        "database: db1\n"
+    )
+    (exp_dir / "hillclimb" / "experiment_state.md").write_text(
+        "## Active Database\n"
+        "- **Graph Ids**: [fraud_graph]\n"
+        "- **Table Ids**: [accounts, transactions]\n"
+    )
+    dataset_json = exp_dir / "dataset.json"
+    dataset_json.write_text(
+        json.dumps(
+            [{"id": "1", "database": "db1", "nlq": "q", "golden_sql": "SELECT 1"}]
+        )
+    )
+    out_dir = exp_dir / "hillclimb" / "v1" / "eval"
+    generate_evalbench_configs(
+        output_dir=str(out_dir),
+        dataset_path=str(dataset_json),
+        context_set_id="projects/p1/locations/us-central1/contextSets/cs1",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="my-sp",
+    )
+    model_cfg = yaml.safe_load(
+        (out_dir / "eval_configs" / "model_config.yaml").read_text()
+    )
+    db_ref = model_cfg["context"]["datasource_references"]["spanner_reference"][
+        "database_reference"
+    ]
+    assert db_ref["graph_ids"] == ["fraud_graph"]
+    assert db_ref["table_ids"] == ["accounts", "transactions"]
+
+
+def test_alloydb_and_mysql_table_ids_end_to_end(tmp_path):
+    ce_dir = tmp_path / ".context-engineering"
+    exp_dir = ce_dir / "experiments" / "rel_exp"
+    (exp_dir / "hillclimb").mkdir(parents=True)
+    tools_yaml = ce_dir / "tools.yaml"
+    tools_yaml.write_text(
+        "kind: source\n"
+        "name: my-alloy\n"
+        "type: alloydb-postgres\n"
+        "project: p1\n"
+        "region: us-central1\n"
+        "cluster: c1\n"
+        "instance: i1\n"
+        "database: db1\n"
+        "---\n"
+        "kind: source\n"
+        "name: my-mysql\n"
+        "type: cloud-sql-mysql\n"
+        "project: p1\n"
+        "region: us-central1\n"
+        "instance: i2\n"
+        "database: shop\n"
+    )
+    (exp_dir / "hillclimb" / "experiment_state.md").write_text(
+        "## Active Database\n- **Table Ids**: [public.orders, items]\n"
+    )
+    dataset_json = exp_dir / "dataset.json"
+    dataset_json.write_text(
+        json.dumps(
+            [{"id": "1", "database": "db1", "nlq": "q", "golden_sql": "SELECT 1"}]
+        )
+    )
+    out_a = exp_dir / "hillclimb" / "v1" / "eval_a"
+    generate_evalbench_configs(
+        output_dir=str(out_a),
+        dataset_path=str(dataset_json),
+        context_set_id="projects/p1/locations/us-central1/contextSets/cs1",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="my-alloy",
+    )
+    cfg_a = yaml.safe_load((out_a / "eval_configs" / "model_config.yaml").read_text())
+    assert cfg_a["context"]["datasource_references"]["alloydb"]["database_reference"][
+        "table_ids"
+    ] == ["public.orders", "items"]
+
+    out_m = exp_dir / "hillclimb" / "v1" / "eval_m"
+    generate_evalbench_configs(
+        output_dir=str(out_m),
+        dataset_path=str(dataset_json),
+        context_set_id="projects/p1/locations/us-central1/contextSets/cs1",
+        toolbox_config_path=str(tools_yaml),
+        toolbox_source_name="my-mysql",
+    )
+    cfg_m = yaml.safe_load((out_m / "eval_configs" / "model_config.yaml").read_text())
+    assert cfg_m["context"]["datasource_references"]["cloud_sql_reference"][
+        "database_reference"
+    ]["table_ids"] == ["public.orders", "items"]
+
+
+def test_parse_table_ids_active_db_scoping_and_identifier_edge_cases(tmp_path):
+    from google.cloud.db_context_enrichment.evaluate.evaluate_generator import (
+        _parse_table_ids_from_state_md,
+    )
+
+    # 1. Active Database without Table Ids must NOT fall back to stale Notes
+    stale_notes = tmp_path / "stale_notes.md"
+    stale_notes.write_text(
+        "## Notes\n- **Table Ids**: [stale_table]\n\n"
+        "## Active Database\n- **Source Name**: my-db\n",
+        encoding="utf-8",
+    )
+    assert _parse_table_ids_from_state_md(str(stale_notes)) is None
+
+    # 2. Real identifiers starting with nil/null/none, Unicode/#, quoted spaces,
+    # and 2-part SQL-quoted identifiers are preserved intact.
+    edge_ids = tmp_path / "edge_ids.md"
+    edge_ids.write_text(
+        "## Active Database\n"
+        '- **Table Ids**: [nil-orders, null_events, données, tbl#1, `my table`, "sales"."orders", `sch`.`Orders`]\n',
+        encoding="utf-8",
+    )
+    assert _parse_table_ids_from_state_md(str(edge_ids)) == [
+        "nil-orders",
+        "null_events",
+        "données",
+        "tbl#1",
+        "my table",
+        '"sales"."orders"',
+        "`sch`.`Orders`",
+    ]
+
+
 @pytest.mark.parametrize(
     ("source_fields", "state_md", "expected_epm", "expected_runners"),
     [

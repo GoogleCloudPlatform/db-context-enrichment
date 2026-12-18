@@ -228,3 +228,46 @@ def test_postgres_fallback_from_type(mock_params, type_input):
     gen = SpannerConfigGenerator(mock_params)
     assert gen.DIALECT == "spanner_pg"
     assert gen.engine == "POSTGRESQL"
+
+
+def test_generate_model_config_with_table_ids(mock_params):
+    mock_params["tables"] = ["accounts", "transactions"]
+    mock_params["graph_ids"] = ["FraudGraph"]
+    gen = SpannerConfigGenerator(mock_params)
+    model_config_yaml = gen.generate_model_config(
+        "projects/test-project/locations/us-west1/contextSets/my-context"
+    )
+    m_config = yaml.safe_load(model_config_yaml)
+    db_ref = m_config["context"]["datasource_references"]["spanner_reference"][
+        "database_reference"
+    ]
+    assert db_ref["table_ids"] == ["accounts", "transactions"]
+    assert db_ref["graph_ids"] == ["FraudGraph"]
+
+
+def test_generate_model_config_invalid_table_ids(mock_params):
+    for bad in ("not-a-list", "", 0, False, ["accounts", ""]):
+        params = dict(mock_params, tables=bad)
+        gen = SpannerConfigGenerator(params)
+        with pytest.raises(
+            ValueError, match="table_ids must be a list of non-empty strings"
+        ):
+            gen.generate_model_config("ctx")
+
+    for bad in (0, False, ""):
+        params = dict(mock_params, table_ids=bad)
+        gen = SpannerConfigGenerator(params)
+        with pytest.raises(
+            ValueError, match="table_ids must be a list of non-empty strings"
+        ):
+            gen.generate_model_config("ctx")
+
+    # Empty list or None omits table_ids cleanly
+    for empty in (None, []):
+        params = dict(mock_params, table_ids=empty)
+        gen = SpannerConfigGenerator(params)
+        m_config = yaml.safe_load(gen.generate_model_config("ctx"))
+        db_ref = m_config["context"]["datasource_references"]["spanner_reference"][
+            "database_reference"
+        ]
+        assert "table_ids" not in db_ref

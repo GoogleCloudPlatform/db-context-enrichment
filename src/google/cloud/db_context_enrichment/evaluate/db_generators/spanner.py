@@ -98,6 +98,9 @@ class SpannerConfigGenerator(BaseDBConfigGenerator):
                 raise ValueError("graph_ids must be a list of strings")
             database_ref["graph_ids"] = graph_ids
 
+        if table_ids := self._get_table_ids():
+            database_ref["table_ids"] = table_ids
+
         spanner_ref: dict[str, Any] = {"database_reference": database_ref}
         if context_set_id:
             spanner_ref["agent_context_reference"] = {"context_set_id": context_set_id}

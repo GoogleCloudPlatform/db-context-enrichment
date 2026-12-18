@@ -10,6 +10,7 @@
 
 **Optional properties:**
 - Database User (`user`) and Password (`password`) — provide **both** for password auth, or omit **both** for IAM / ADC authentication (recommended). When omitted, `generate_evalbench_configs` omits `user_name` and `password` from `db_config.yaml` so EvalBench authenticates with ADC.
+- Table IDs (`Table Ids` in `experiment_state.md` — `table` defaulting to `public`, or `schema.table`, emitted as `database_reference.table_ids`)
 
 **EvalBench Database Config Spec (`db_config.yaml`):**
 

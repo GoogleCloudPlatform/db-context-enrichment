@@ -89,8 +89,9 @@ def _extract_toolbox_params(
     """Deterministically extracts connection parameters for a specific database source from tools.yaml.
 
     For Spanner sources, `state_md_path` (the experiment's `experiment_state.md`) is read for
-    the `**Graph Ids**` bullet; for BigQuery and Bigtable sources it is read for the
-    `**Table Ids**` bullet. If it is None or missing, no graph_ids / tables are set.
+    the `**Graph Ids**` bullet; for BigQuery, Bigtable, Firestore, Spanner, Cloud SQL, and
+    AlloyDB sources it is read for the `**Table Ids**` bullet. If it is None or missing, no
+    graph_ids / tables are set.
     """
     try:
         with open(toolbox_config_path) as f:
@@ -120,15 +121,28 @@ def _extract_toolbox_params(
             # source of truth for graph_ids (QueryData API requires explicit graph_ids in
             # model_config.yaml, whereas tools.yaml only configures MCP Toolbox runtime
             # tools and parameters).
-            if source_doc.get("type") == "spanner" and state_md_path:
+            src_type = (source_doc.get("type") or "").lower()
+            if src_type == "spanner" and state_md_path:
                 if graph_ids := _parse_graph_ids_from_state_md(state_md_path):
                     source_doc["graph_ids"] = graph_ids
 
-            # Likewise for BigQuery (required) and Bigtable / Firestore (optional scoping),
-            # table / collection references have no place in a toolbox source block; they come
-            # from the same experiment_state.md (`**Table Ids**` under `## Active Database`).
+            # Likewise for BigQuery (required) and Spanner / Cloud SQL / AlloyDB / Bigtable /
+            # Firestore (optional scoping), table / collection references have no place in a
+            # toolbox source block; they come from experiment_state.md (`**Table Ids**` under
+            # `## Active Database`).
             if (
-                source_doc.get("type") in ("bigquery", "bigtable", "firestore")
+                src_type
+                in (
+                    "bigquery",
+                    "bigtable",
+                    "firestore",
+                    "spanner",
+                    "spanner-postgres",
+                    "spanner-pg",
+                    "cloud-sql-postgres",
+                    "cloud-sql-mysql",
+                    "alloydb-postgres",
+                )
                 and state_md_path
             ):
                 if table_ids := _parse_table_ids_from_state_md(state_md_path):
@@ -187,36 +201,103 @@ def _parse_graph_ids_from_state_md(state_md_path: str) -> list[str] | None:
     because QueryData API requires explicit graph_ids in model_config.yaml to evaluate
     property graphs, whereas tools.yaml only configures MCP Toolbox runtime tools.
     """
-    return _parse_list_field_from_state_md(state_md_path, r"Graph\s+Ids?")
+    return _parse_list_field_from_state_md(
+        state_md_path, r"Graph\s+Ids?", field_name="Graph Ids"
+    )
+
+
+_EMPTY_PLACEHOLDER_RE = re.compile(
+    r"^(?:(?:none|n/a|null|nil|all\s+(?:tables|collections))|\(\s*(?:none|n/a|null|nil|all\s+(?:tables|collections))(?:\b.*)?\))$",
+    re.IGNORECASE,
+)
+_VALID_ID_TOKEN_RE = re.compile(r'^[\w.$#"`:/-]+$', re.UNICODE)
+_VALID_QUOTED_ID_TOKEN_RE = re.compile(r'^[\w .$#"`:/-]+$', re.UNICODE)
+
+
+def _is_empty_placeholder(val: str) -> bool:
+    s = val.strip()
+    return s in ("", "-", "[]", "()") or bool(_EMPTY_PLACEHOLDER_RE.match(s))
+
+
+def _extract_active_db_section(content: str) -> tuple[str, bool]:
+    """Returns `(section_text, found_active_db_heading)`."""
+    sec_match = re.search(
+        r"^##\s+Active\s+Database\b[^\n]*\n(.*?)(?=^##\s+|\Z)",
+        content,
+        re.MULTILINE | re.DOTALL | re.IGNORECASE,
+    )
+    if sec_match:
+        return sec_match.group(1), True
+    return content, False
+
+
+def _strip_outer_quotes(token: str) -> tuple[str, bool]:
+    s = token.strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ("'", '"', "`"):
+        quote = s[0]
+        # Only unwrap when the outer quote spans the whole token rather than
+        # closing early (e.g. `"sales"."orders"` or `` `sch`.`Orders` ``).
+        if quote not in s[1:-1]:
+            return s[1:-1].strip(), True
+    return s, False
+
+
+def _validate_list_items(
+    items: list[tuple[str, bool]],
+    raw_val: str,
+    field_name: str,
+    raw_items: list[str] | None = None,
+) -> list[str]:
+    validated: list[str] = []
+    for idx, (item, was_quoted) in enumerate(items):
+        rx = _VALID_QUOTED_ID_TOKEN_RE if was_quoted else _VALID_ID_TOKEN_RE
+        if not rx.match(item):
+            display_raw = raw_items[idx] if raw_items is not None else raw_val
+            raise ValueError(
+                f"Malformed `{field_name}` value in experiment_state.md: "
+                f"{display_raw!r} (invalid identifier {item!r}). Expected a comma-separated "
+                "or bracketed list of table/graph IDs, or `(none)`."
+            )
+        validated.append(item)
+    return validated
 
 
 def _parse_table_ids_from_state_md(state_md_path: str) -> list[str] | None:
-    """Parses BigQuery table ids from the `Table Ids` field in experiment_state.md."""
-    return _parse_list_field_from_state_md(state_md_path, r"Table\s+Ids?")
+    """Parses table or collection IDs from `Table Ids` in experiment_state.md."""
+    return _parse_list_field_from_state_md(
+        state_md_path, r"Table\s+Ids?", field_name="Table Ids"
+    )
 
 
 def _parse_list_field_from_state_md(
-    state_md_path: str, label_pattern: str
+    state_md_path: str, label_pattern: str, field_name: str | None = None
 ) -> list[str] | None:
     """Parses a `- **<Label>**: [a, b]` (or sub-bulleted) list field from experiment_state.md."""
+    display_name = field_name or label_pattern
     if not os.path.exists(state_md_path):
         return None
     with open(state_md_path, encoding="utf-8") as f:
         content = f.read()
-    match = re.search(
-        rf"(?:^[ \t]*[-*][ \t]*)?\*\*{label_pattern}:?\*\*:?[ \t]*([^\n]*)",
-        content,
-        re.MULTILINE | re.IGNORECASE,
-    )
+
+    # When `## Active Database` exists, search strictly within it so stale
+    # notes elsewhere in the file cannot hijack the active scope.
+    section, _has_active_section = _extract_active_db_section(content)
+    pattern = rf"(?:^[ \t]*[-*][ \t]*)?\*\*{label_pattern}:?\*\*:?[ \t]*([^\n]*)"
+    match = re.search(pattern, section, re.MULTILINE | re.IGNORECASE)
+    search_buf = section
     if not match:
         return None
 
-    val_str = match.group(1).split("#")[0].strip()
+    raw_line = match.group(1)
+    # Strip trailing inline comments preceded by whitespace (` # comment`) without
+    # truncating valid identifiers containing `#`.
+    val_str = re.split(r"\s+#", raw_line, maxsplit=1)[0].strip()
 
     # If empty on the same line, check for multiline sub-bullets
     if not val_str:
-        after_match = content[match.end() :]
+        after_match = search_buf[match.end() :]
         bullet_items = []
+        raw_bullets = []
         for line in after_match.splitlines():
             line_stripped = line.strip()
             if not line_stripped:
@@ -224,15 +305,13 @@ def _parse_list_field_from_state_md(
             if line_stripped.startswith(("-", "*")) and not re.match(
                 r"^[-*]\s*\*\*", line_stripped
             ):
-                item = line_stripped.lstrip("-* ").split("#")[0].strip().strip("'\"`")
-                if item and item.lower() not in (
-                    "none",
-                    "n/a",
-                    "null",
-                    "nil",
-                    "-",
-                ):
-                    bullet_items.append(item)
+                raw_item = re.split(r"\s+#", line_stripped.lstrip("-* "), maxsplit=1)[
+                    0
+                ].strip()
+                item, was_quoted = _strip_outer_quotes(raw_item)
+                if item and not _is_empty_placeholder(item):
+                    bullet_items.append((item, was_quoted))
+                    raw_bullets.append(raw_item)
             elif (
                 line_stripped.startswith("#")
                 or line_stripped.startswith("- **")
@@ -241,21 +320,33 @@ def _parse_list_field_from_state_md(
                 break
             else:
                 break
-        return bullet_items if bullet_items else None
+        if not bullet_items:
+            return None
+        return _validate_list_items(
+            bullet_items, raw_line, display_name, raw_items=raw_bullets
+        )
 
-    # Handle explicit empty / none indicators
-    if val_str.lower() in ("none", "n/a", "null", "nil", "-", "[]", ""):
+    # Handle explicit empty / none / parenthesized placeholder indicators
+    if _is_empty_placeholder(val_str):
         return None
 
-    if val_str.startswith("[") and val_str.endswith("]"):
-        val_str = val_str[1:-1]
-    items = [
-        g.strip().strip("'\"`")
-        for g in val_str.split(",")
-        if g.strip().strip("'\"`")
-        and g.strip().strip("'\"`").lower() not in ("none", "n/a", "null", "nil", "-")
-    ]
-    return items if items else None
+    inner = val_str
+    if inner.startswith("[") and inner.endswith("]"):
+        inner = inner[1:-1]
+    elif inner.startswith("[") or inner.endswith("]"):
+        raise ValueError(
+            f"Malformed `{display_name}` value in experiment_state.md: {val_str!r}. "
+            "Use a plain bracketed list `[table_a, table_b]` with no trailing prose."
+        )
+
+    items: list[tuple[str, bool]] = []
+    for part in inner.split(","):
+        cleaned, was_quoted = _strip_outer_quotes(part)
+        if cleaned and not _is_empty_placeholder(cleaned):
+            items.append((cleaned, was_quoted))
+    if not items:
+        return None
+    return _validate_list_items(items, val_str, display_name)
 
 
 def _interpolate_env_vars(raw_yaml: str) -> str:

@@ -1,7 +1,7 @@
 ## Cloud Bigtable
 
 **Required Information:**
-- Data Source Name (e.g., `my-bigtable-db`)
+- Data Source Name (e.g., `bt`; keep ≤ 7 chars for MCP tool-name compatibility)
 - Google Cloud Project ID
 - Instance ID
 

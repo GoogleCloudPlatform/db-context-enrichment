@@ -1,7 +1,7 @@
 ## Cloud SQL Postgres
 
 **Required Information:**
-- Data Source Name (e.g., `my-postgres-db`)
+- Data Source Name (e.g., `pg`; keep ≤ 7 chars for MCP tool-name compatibility)
 - Google Cloud Project ID
 - Region
 - Instance Name

@@ -1,7 +1,7 @@
 ## AlloyDB Postgres
 
 **Required Information:**
-- Data Source Name (e.g., `my-alloydb`)
+- Data Source Name (e.g., `alloydb`; keep ≤ 7 chars for MCP tool-name compatibility)
 - Google Cloud Project ID
 - Region
 - Cluster ID

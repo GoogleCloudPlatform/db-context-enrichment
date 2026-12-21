@@ -241,7 +241,7 @@ Specify `type: custom` (or attach `connector_class` / `generator_class`) directl
 
 ```yaml
 kind: source
-name: my_custom_db
+name: custom
 type: custom
 dialect: googlesql
 connector_class: my_package.connectors.CustomDB

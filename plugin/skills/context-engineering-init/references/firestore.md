@@ -1,7 +1,7 @@
 ## Firestore (MongoDB API)
 
 **Required Information:**
-- Data Source Name (e.g., `my-firestore-db`)
+- Data Source Name (e.g., `fs`; keep ≤ 7 chars for MCP tool-name compatibility)
 - Google Cloud Project ID
 - Database Name (e.g., `my-firestore-db`; must be a named Firestore Enterprise database ID)
 

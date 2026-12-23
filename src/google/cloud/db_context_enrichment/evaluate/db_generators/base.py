@@ -14,6 +14,8 @@ class BaseDBConfigGenerator(ABC):
     SOURCE_TYPE = "unknown"
     DIALECT = "unknown"
     REQUIRED_FIELDS = {"project"}
+    DEFAULT_EXECS_PER_MINUTE: int = 30
+    DEFAULT_SQLGEN_RUNNERS: int = 5
 
     def __init__(self, params: dict[str, Any]):
         self.params = params
@@ -74,6 +76,7 @@ class BaseDBConfigGenerator(ABC):
             "project_id": self.params.get("project"),
             "location": self.params.get("region") or "global",
             "use_rest_api": True,
+            "execs_per_minute": self.DEFAULT_EXECS_PER_MINUTE,
             "context": {"datasource_references": datasource_ref},
         }
 

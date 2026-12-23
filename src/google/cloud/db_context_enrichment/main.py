@@ -1,8 +1,10 @@
 import json
 import os
+from typing import Annotated
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
+from pydantic import Field, PositiveInt
 
 from google.cloud.db_context_enrichment.common import (
     context_mutator,
@@ -180,6 +182,30 @@ def generate_evalbench_configs(
     context_set_id: str,
     toolbox_config_path: str,
     toolbox_source_name: str,
+    execs_per_minute: Annotated[
+        PositiveInt | None,
+        Field(
+            description=(
+                "Optional positive integer override for `execs_per_minute` in "
+                "`model_config.yaml`. Omit to use the engine-specific default "
+                "(20 for AlloyDB, 30 for Cloud SQL/Firestore, 60 for "
+                "Spanner/BigQuery/Bigtable). Warning: overriding above the "
+                "engine default can trigger database or API rate limits (HTTP 429)."
+            )
+        ),
+    ] = None,
+    sqlgen_runners: Annotated[
+        PositiveInt | None,
+        Field(
+            description=(
+                "Optional positive integer override for `runners.sqlgen_runners` "
+                "in `run_config.yaml`. Omit to use the engine-specific default "
+                "(2 for AlloyDB, 5 for Cloud SQL/Firestore, 10 for "
+                "Spanner/BigQuery/Bigtable). Warning: overriding above the "
+                "engine default can exceed database or API concurrency limits."
+            )
+        ),
+    ] = None,
 ) -> str:
     """
     Generates Evalbench YAML configurations and converts the user-facing golden dataset to be compatible for evaluation, saving all files directly to disk.
@@ -200,9 +226,11 @@ def generate_evalbench_configs(
         context_set_id: Full ContextSet resource name to evaluate against.
         toolbox_config_path: The absolute path to the tools.yaml configuration file.
         toolbox_source_name: The name of the database source to use inside tools.yaml. The underlying source block must use a supported 'type' (alloydb-postgres, bigquery, bigtable, cloud-sql-mysql, cloud-sql-postgres, firestore, spanner, spanner-postgres, or custom).
+        execs_per_minute: Optional positive integer override for `execs_per_minute` in `model_config.yaml`.
+        sqlgen_runners: Optional positive integer override for `runners.sqlgen_runners` in `run_config.yaml`.
 
     Returns:
-        A message indicating that the configuration files were successfully created.
+        A message indicating that the configuration files were successfully created, with a pacing warning when custom overrides are supplied.
     """
     evaluate_generator.generate_evalbench_configs(
         output_dir,
@@ -210,8 +238,21 @@ def generate_evalbench_configs(
         context_set_id,
         toolbox_config_path,
         toolbox_source_name,
+        execs_per_minute=execs_per_minute,
+        sqlgen_runners=sqlgen_runners,
     )
-    return f"Successfully generated all configs for evaluation in {output_dir}/eval_configs/"
+    message = f"Successfully generated all configs for evaluation in {output_dir}/eval_configs/"
+    overrides = []
+    if execs_per_minute is not None:
+        overrides.append(f"execs_per_minute={execs_per_minute}")
+    if sqlgen_runners is not None:
+        overrides.append(f"sqlgen_runners={sqlgen_runners}")
+    if overrides:
+        message += (
+            f" Warning: custom pacing override applied ({', '.join(overrides)}); "
+            "values above engine defaults may trigger database or API rate limits (HTTP 429)."
+        )
+    return message
 
 
 @mcp.tool

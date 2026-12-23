@@ -13,6 +13,10 @@ class SpannerConfigGenerator(BaseDBConfigGenerator):
     """
 
     SOURCE_TYPE = "spanner"
+    # Spanner is QueryData-bound rather than DB-bound (no ExecuteSql RPM
+    # ceiling), so it tolerates EvalBench's higher default concurrency.
+    DEFAULT_EXECS_PER_MINUTE = 60
+    DEFAULT_SQLGEN_RUNNERS = 10
     REQUIRED_FIELDS = BaseDBConfigGenerator.REQUIRED_FIELDS | {
         "project",
         "instance",

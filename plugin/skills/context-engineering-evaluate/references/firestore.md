@@ -26,6 +26,7 @@ generator: query_data_api
 project_id: <project_id>
 location: global
 use_rest_api: true
+execs_per_minute: 30
 context:
   datasource_references:
     firestore_reference:

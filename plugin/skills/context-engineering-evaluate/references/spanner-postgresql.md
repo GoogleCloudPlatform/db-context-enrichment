@@ -27,6 +27,7 @@ generator: query_data_api
 project_id: <project_id>
 location: global
 use_rest_api: true
+execs_per_minute: 60
 context:
   datasource_references:
     spanner_reference:

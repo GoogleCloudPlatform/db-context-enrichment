@@ -9,6 +9,7 @@ from google.cloud.db_context_enrichment.main import (
     evaluate_generalizability,
     generate_dataset,
     generate_evalbench_configs,
+    mcp,
     mutate_context_set,
     read_evaluation_result,
     split_dataset,
@@ -149,6 +150,7 @@ instance: test-i
             toolbox_source_name="my-bigtable-source",
         )
         assert "Successfully generated all configs for evaluation" in result
+        assert "Warning: custom pacing override" not in result
         eval_dir = (
             tmp_path
             / ".context-engineering"
@@ -168,7 +170,7 @@ instance: test-i
         assert run_cfg["runners"]["sqlgen_runners"] == 10
 
         override_out = str(tmp_path / "override_exp")
-        generate_evalbench_configs(
+        override_result = generate_evalbench_configs(
             output_dir=override_out,
             dataset_path=str(golden_file),
             context_set_id="test_ctx_id",
@@ -176,6 +178,10 @@ instance: test-i
             toolbox_source_name="my-bigtable-source",
             execs_per_minute=25,
             sqlgen_runners=4,
+        )
+        assert (
+            "Warning: custom pacing override applied (execs_per_minute=25, sqlgen_runners=4)"
+            in override_result
         )
         override_dir = tmp_path / "override_exp" / "eval_configs"
         assert (
@@ -192,6 +198,21 @@ instance: test-i
         )
     finally:
         os.chdir(cwd)
+
+
+@pytest.mark.asyncio
+async def test_generate_evalbench_configs_mcp_schema_enforces_positive_ints():
+    tool = await mcp.get_tool("generate_evalbench_configs")
+    props = tool.parameters["properties"]
+    for field_name in ("execs_per_minute", "sqlgen_runners"):
+        prop = props[field_name]
+        assert "description" in prop
+        assert "Warning:" in prop["description"]
+        int_variants = [
+            variant for variant in prop["anyOf"] if variant.get("type") == "integer"
+        ]
+        assert len(int_variants) == 1
+        assert int_variants[0]["exclusiveMinimum"] == 0
 
 
 @pytest.mark.asyncio

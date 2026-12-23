@@ -13,8 +13,6 @@ class FirestoreConfigGenerator(BaseDBConfigGenerator):
 
     SOURCE_TYPE = "firestore"
     DIALECT = "mongodb"
-    DEFAULT_EXECS_PER_MINUTE = 30
-    DEFAULT_SQLGEN_RUNNERS = 5
     REQUIRED_FIELDS = BaseDBConfigGenerator.REQUIRED_FIELDS | {
         "project",
         "database",

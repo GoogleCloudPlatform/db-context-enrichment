@@ -13,8 +13,6 @@ class MySQLConfigGenerator(BaseDBConfigGenerator):
 
     SOURCE_TYPE = "cloud-sql-mysql"
     DIALECT = "mysql"
-    DEFAULT_EXECS_PER_MINUTE = 30
-    DEFAULT_SQLGEN_RUNNERS = 5
     REQUIRED_FIELDS = BaseDBConfigGenerator.REQUIRED_FIELDS | {
         "project",
         "region",

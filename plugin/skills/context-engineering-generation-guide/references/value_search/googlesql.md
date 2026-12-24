@@ -45,3 +45,7 @@ FROM (
   WHERE SEARCH_NGRAMS(T.`{column_tokens}`, CAST($value AS STRING))
 )
 ```
+
+## Validation
+
+Spanner does not support `EXPLAIN`. Validate candidate queries by adding a `LIMIT 0` clause (e.g., `SELECT ... LIMIT 0`).

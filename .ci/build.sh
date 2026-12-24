@@ -16,6 +16,14 @@ fi
 # 2. Install dependencies
 uv sync --frozen
 
+# Replace the relative symlink dev-plugin/plugin/scripts -> ../../plugin/scripts
+# with a real directory copy once before parallel eval steps run so `claude plugins install`
+# and `headersHelper` always resolve `scripts/adc_headers.sh` without racing on /workspace.
+if [ -L dev-plugin/plugin/scripts ]; then
+    rm -f dev-plugin/plugin/scripts
+    cp -r plugin/scripts dev-plugin/plugin/scripts
+fi
+
 # 3. Get versions from pyproject.toml
 TOOLBOX_VERSION=$(grep -o '^toolbox_version = "[^"]*"' pyproject.toml | cut -d '"' -f 2)
 EVALBENCH_VERSION=$(grep -o '^evalbench_version = "[^"]*"' pyproject.toml | cut -d '"' -f 2)
@@ -47,20 +55,19 @@ uv run pyinstaller pyinstaller.spec
 # 8. Prepare distribution (Staging)
 mkdir -p staging
 cp -r plugin/skills/ staging/skills/
-mkdir -p staging/skills/autoctx-init/scripts/
-mkdir -p staging/skills/autoctx-evaluate/scripts/
+mkdir -p staging/skills/context-engineering-init/scripts/
+mkdir -p staging/skills/context-engineering-evaluate/scripts/
 
 mv dist/google-cloud-db-context-engineering staging/
-mv toolbox staging/skills/autoctx-init/scripts/
-mv evalbench staging/skills/autoctx-evaluate/scripts/
+mv toolbox staging/skills/context-engineering-init/scripts/
+mv evalbench staging/skills/context-engineering-evaluate/scripts/
 
 # Update gemini-extension.json
 BINARY_NAME="\${extensionPath}/google-cloud-db-context-engineering"
-TOOLBOX_NAME="\${extensionPath}/skills/autoctx-init/scripts/toolbox"
+TOOLBOX_NAME="\${extensionPath}/skills/context-engineering-init/scripts/toolbox"
 
-jq ".contextFileName = \"GEMINI.md\" | .mcpServers.mcp_db_context_engineering.command = \"$BINARY_NAME\" | .mcpServers.mcp_db_context_engineering.args = [] | .mcpServers.mcp_toolbox = {\"command\": \"$TOOLBOX_NAME\", \"args\": [\"--stdio\", \"--config\", \"autoctx/tools.yaml\"]}" plugin/gemini-extension.json > staging/gemini-extension.json
+jq ".mcpServers.ctxeng.command = \"$BINARY_NAME\" | .mcpServers.ctxeng.args = [] | .mcpServers.toolbox = {\"command\": \"$TOOLBOX_NAME\", \"args\": [\"--stdio\", \"--config\", \".context-engineering/tools.yaml\"]}" plugin/gemini-extension.json > staging/gemini-extension.json
 
-cp plugin/GEMINI.md staging/
 cp LICENSE staging/
 
 # Create tarball

@@ -14,6 +14,8 @@ class BaseDBConfigGenerator(ABC):
     SOURCE_TYPE = "unknown"
     DIALECT = "unknown"
     REQUIRED_FIELDS = {"project"}
+    DEFAULT_EXECS_PER_MINUTE: int = 30
+    DEFAULT_SQLGEN_RUNNERS: int = 5
 
     def __init__(self, params: dict[str, Any]):
         self.params = params
@@ -48,6 +50,21 @@ class BaseDBConfigGenerator(ABC):
                 f"{', '.join(missing)}"
             )
 
+    def _get_table_ids(self) -> list[str] | None:
+        """Returns validated optional table_ids from params, or None."""
+        table_ids = self.params.get("table_ids")
+        if table_ids is None:
+            table_ids = self.params.get("tables")
+        if table_ids is None:
+            return None
+        if not isinstance(table_ids, list) or not all(
+            isinstance(t, str) and t.strip() for t in table_ids
+        ):
+            raise ValueError("table_ids must be a list of non-empty strings")
+        if not table_ids:
+            return None
+        return [t.strip() for t in table_ids]
+
     def generate_model_config(self, context_set_id: str) -> str:
         """
         Standardized Model Builder converting the datasource reference dict into an EvalBench model dict.
@@ -59,6 +76,7 @@ class BaseDBConfigGenerator(ABC):
             "project_id": self.params.get("project"),
             "location": self.params.get("region") or "global",
             "use_rest_api": True,
+            "execs_per_minute": self.DEFAULT_EXECS_PER_MINUTE,
             "context": {"datasource_references": datasource_ref},
         }
 

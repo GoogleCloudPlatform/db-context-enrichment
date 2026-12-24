@@ -13,6 +13,11 @@ class AlloyDBConfigGenerator(BaseDBConfigGenerator):
 
     SOURCE_TYPE = "alloydb-postgres"
     DIALECT = "postgres"
+    # AlloyDB's ExecuteSql API has a default 100 RPM per-project/region quota,
+    # and each QueryData call issues multiple ExecuteSql requests (schema
+    # lookup plus query execution). Keep defaults conservative to avoid 429s.
+    DEFAULT_EXECS_PER_MINUTE = 20
+    DEFAULT_SQLGEN_RUNNERS = 2
     REQUIRED_FIELDS = BaseDBConfigGenerator.REQUIRED_FIELDS | {
         "project",
         "region",
@@ -52,15 +57,18 @@ class AlloyDBConfigGenerator(BaseDBConfigGenerator):
         ).strip()
 
     def build_datasource_reference(self, context_set_id: str) -> dict[str, Any]:
+        database_ref: dict[str, Any] = {
+            "project_id": self.project,
+            "region": self.region,
+            "cluster_id": self.cluster,
+            "instance_id": self.instance,
+            "database_id": self.database,
+        }
+        if table_ids := self._get_table_ids():
+            database_ref["table_ids"] = table_ids
         ref: dict[str, Any] = {
             "alloydb": {
-                "database_reference": {
-                    "project_id": self.project,
-                    "region": self.region,
-                    "cluster_id": self.cluster,
-                    "instance_id": self.instance,
-                    "database_id": self.database,
-                }
+                "database_reference": database_ref,
             }
         }
         if context_set_id:

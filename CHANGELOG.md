@@ -1,5 +1,74 @@
 # Changelog
 
+## [0.8.2](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.8.1...v0.8.2) (2026-11-16)
+
+
+### Features
+
+* **skills:** add BigQuery database association support for Context Set uploads ([#237](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/237)) ([672afee](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/672afeebfc7bd7dcd9ae52084008dfed29bf30ad))
+
+
+### Bug Fixes
+
+* **ci:** use keyless Cloud Build metadata-server ADC instead of static SA key ([#232](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/232)) ([3beafbe](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/3beafbe1e55d71272c966486b60fde27ca2758e8))
+
+## [0.8.1](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.8.0...v0.8.1) (2026-11-06)
+
+
+### Bug Fixes
+
+* **plugin:** resolve Antigravity release feedback for toolbox routing, context set uploads, and hillclimb validation ([#231](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/231)) ([a843b1c](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/a843b1c8a83620c3be82049c45ef501bba107cca))
+
+## [0.8.0](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.7.5...v0.8.0) (2026-11-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* autonomous hill-climbing with managed Context Set MCP tools and generalizability (holdout) testing ([#229](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/229))
+
+### Features
+
+* add BigQuery support to evaluation config generation ([#194](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/194)) ([ab96075](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/ab96075c8e11f3808132bf86ac6e0c2c6069bad1))
+* autonomous hill-climbing with managed Context Set MCP tools and generalizability (holdout) testing ([#229](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/229)) ([304bd78](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/304bd783c7cb64b48f708e9a93f14bb89c070261))
+
+
+### Bug Fixes
+
+* harden Claude CI ctxset MCP auth & evals, MQL validation/splitting, and skill references ([#230](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/230)) ([dc14567](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/dc1456781f46087303fa0cd381a22564672c15d2))
+
+## [0.7.5](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.7.4...v0.7.5) (2026-10-10)
+
+
+### Bug Fixes
+
+* **deps:** trigger 0.7.5 release for toolbox 1.14.0 and evalbench 1.18.0 ([#226](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/226)) ([25eab6b](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/25eab6b6484cf4616c3d33903a08b2d8ea4aa6ef))
+
+## [0.7.4](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.7.3...v0.7.4) (2026-10-08)
+
+
+### Features
+
+* **bigtable:** add Cloud Bigtable (BTQL) dialect guides, generator, and hotels fixture ([#214](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/214)) ([12e0e68](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/12e0e686d13ed2db221c47f12c58ff7d501bc4fa))
+* **evaluate:** pluggable custom database engine SPI support for tools.yaml ([#222](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/222)) ([8ed41ff](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/8ed41ff9db1cd95e6323913c3b439f65cbe533c0))
+* **firestore:** support firestore mongodb dialect ([#177](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/177)) ([cefa7e5](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/cefa7e522187909f8f04cde93c0a11eacd381a10))
+
+## [0.7.3](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.7.2...v0.7.3) (2026-09-10)
+
+
+### Features
+
+* add validate_context_set MCP tool ([#173](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/173)) ([2afc5d1](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/2afc5d163bc0fb1dcf4255ce81ab166a5f7b765e))
+* **hillclimb:** use evalbench pipeline_debug_info in gap analysis ([#213](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/213)) ([b42231f](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/b42231f5e6810fbffb19349da8e4a8e985f9b25d))
+* Improve spanner graph context engineering - help infer relevant graph entities to use, fix yaml ([#215](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/215)) ([dfc8598](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/dfc85981b03beb5d08b8ed3f1e1517938b9eef46))
+* **plugin:** add Antigravity mcp_config.json and sync its version pin ([#212](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/212)) ([a7cd839](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/a7cd83977f702555a785c3a77ac7136e83a009ae))
+* **spanner:** add Spanner PostgreSQL context engineering support ([#216](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/216)) ([f5e26e1](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/f5e26e19c169c72247104516c29de72ca891dd69))
+
+
+### Bug Fixes
+
+* update SQL templates to use DISTINCT for value searches in Spann… ([#208](https://github.com/GoogleCloudPlatform/db-context-enrichment/issues/208)) ([a19bd96](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/a19bd960315941f641d34609565fbe4d3081be4c))
+* update SQL templates to use DISTINCT for value searches in Spanner, ([a19bd96](https://github.com/GoogleCloudPlatform/db-context-enrichment/commit/a19bd960315941f641d34609565fbe4d3081be4c))
+
 ## [0.7.2](https://github.com/GoogleCloudPlatform/db-context-enrichment/compare/v0.7.1...v0.7.2) (2026-08-05)
 
 

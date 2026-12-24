@@ -1,22 +1,30 @@
 {
   "name": "google-cloud-db-context-engineering",
-  "version": "0.7.2",
-  "contextFileName": "./plugin/GEMINI.md",
+  "version": "0.8.2",
   "mcpServers": {
-    "db-context-engineering": {
+    "ctxeng": {
       "command": "uvx",
       "args": [
-        "google-cloud-db-context-engineering@0.7.2"
+        "google-cloud-db-context-engineering@0.8.2"
       ]
     },
     "toolbox": {
       "command": "uvx",
       "args": [
-        "toolbox-server@1.4.0",
+        "toolbox-server@1.20.0",
         "--config",
-        "autoctx/tools.yaml",
+        ".context-engineering/tools.yaml",
         "--stdio"
       ]
+    },
+    "ctxset": {
+      "httpUrl": "https://dataplex.googleapis.com/mcp/managed-context-sets",
+      "authProviderType": "google_credentials",
+      "oauth": {
+        "scopes": [
+          "https://www.googleapis.com/auth/cloud-platform"
+        ]
+      }
     }
   }
 }

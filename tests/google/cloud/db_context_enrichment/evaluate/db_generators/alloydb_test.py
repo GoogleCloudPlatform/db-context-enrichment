@@ -45,11 +45,14 @@ def test_generate_model_config(mock_params):
     )
     m_config = yaml.safe_load(model_config_yaml)
 
+    assert gen.DEFAULT_EXECS_PER_MINUTE == 20
+    assert gen.DEFAULT_SQLGEN_RUNNERS == 2
     assert m_config == {
         "generator": "query_data_api",
         "project_id": "test-project",
         "location": "us-west1",
         "use_rest_api": True,
+        "execs_per_minute": 20,
         "context": {
             "datasource_references": {
                 "alloydb": {
@@ -91,3 +94,13 @@ def test_generate_db_config_no_credentials():
     }
     assert "user_name" not in config
     assert "password" not in config
+
+
+def test_generate_model_config_with_table_ids(mock_params):
+    mock_params["tables"] = ["accounts", "transactions"]
+    gen = AlloyDBConfigGenerator(mock_params)
+    m_config = yaml.safe_load(gen.generate_model_config("ctx"))
+    db_ref = m_config["context"]["datasource_references"]["alloydb"][
+        "database_reference"
+    ]
+    assert db_ref["table_ids"] == ["accounts", "transactions"]
